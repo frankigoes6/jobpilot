@@ -1,0 +1,1 @@
+run_id,date,niveau,cas_id,type_cas,essai,modele,session_id,reponse,passages_attendus,passages_obtenus,recall_at_5,recall_at_10,citations_correctes,fidele,abstention_correcte,succes,tokens_in,tokens_out,cout_liste_usd,allowance_usd,cache_hit,latence_s,notes

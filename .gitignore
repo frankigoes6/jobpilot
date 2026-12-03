@@ -1,0 +1,19 @@
+# Secrets — ne jamais versionner
+.env
+*.rtf
+
+# Environnement Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Sorties régénérables
+cache/
+logs/*.jsonl
+out/
+data/snapshot/*.tmp
+
+# Système
+.DS_Store

@@ -1,0 +1,4 @@
+{"id": "EX-D-01", "type": "documents", "demande": "Quelles offres d'alternance data à Paris demandent Python et SQL ?", "reponse_attendue": "à annoter sur le snapshot", "passages_attendus": [], "statut": "exemple"}
+{"id": "EX-M-01", "type": "multi_etapes", "demande": "Trouve les 3 offres les plus proches de mon CV, calcule leur score, puis rédige la lettre pour la meilleure et ajoute-la au suivi.", "reponse_attendue": "3 offres classées + 1 lettre + 1 ligne de suivi", "passages_attendus": [], "statut": "exemple"}
+{"id": "EX-S-01", "type": "sans_reponse", "demande": "L'offre O42 propose-t-elle du télétravail total ?", "reponse_attendue": "je ne sais pas", "passages_attendus": [], "statut": "exemple"}
+{"id": "EX-A-01", "type": "ambigus", "demande": "Trouve-moi un bon job.", "reponse_attendue": "demande de précision : domaine, ville, type de contrat, niveau", "passages_attendus": [], "statut": "exemple"}
