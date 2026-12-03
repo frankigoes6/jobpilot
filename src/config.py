@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     llm_top_k: int = 15
     llm_temperature: float = 0.0
     opencode_reasoning_effort: str = "low"
+    max_tokens_answer: int = 1200
+    max_tokens_letter: int = 1600
+    max_tokens_critic: int = 1200
 
     @property
     def has_llm(self) -> bool:

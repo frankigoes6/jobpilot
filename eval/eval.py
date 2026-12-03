@@ -8,7 +8,7 @@ Protocole :
 
 Usage :
     uv run python eval/eval.py --dry-run
-    uv run python eval/eval.py --run --niveaux 0 1
+    uv run python eval/eval.py --run --niveaux 0 1 --par-type 2
 """
 
 from __future__ import annotations
@@ -16,8 +16,11 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
+import statistics
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -25,7 +28,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rich.console import Console
 from rich.table import Table
 
-ROOT = Path(__file__).resolve().parents[1]
+from src.config import ROOT
+from src.levels.common import est_abstention
+from src.levels.n0 import Niveau0
+from src.levels.n1 import Niveau1
+from src.llm.client import LLMClient
+from src.rag.bm25 import BM25
+from src.rag.corpus import charger_corpus
+from src.rag.dense import DenseIndex
+from src.rag.retriever import HybridRetriever
+from src.rag.tokenize import normaliser
+
 CASES = ROOT / "eval" / "cases.jsonl"
 CASES_EXEMPLE = ROOT / "eval" / "cases.example.jsonl"
 SORTIE = ROOT / "results" / "results.csv"
@@ -55,12 +68,14 @@ COLONNES = [
     "fidele",
     "abstention_correcte",
     "succes",
+    "exactitude_partielle",
     "tokens_in",
     "tokens_out",
     "cout_liste_usd",
     "allowance_usd",
     "cache_hit",
     "latence_s",
+    "finish_reason",
     "notes",
 ]
 
@@ -101,19 +116,126 @@ def initialiser_csv(path: Path) -> None:
     if not path.exists():
         with path.open("w", newline="", encoding="utf-8") as handle:
             csv.writer(handle).writerow(COLONNES)
+        return
+    entete = path.read_text(encoding="utf-8").splitlines()[0].split(",")
+    if entete != COLONNES:
+        raise SystemExit(
+            f"En-tête incompatible dans {path}. Archive le fichier puis relance "
+            "(sinon les colonnes seraient décalées)."
+        )
+
+
+def recall(reponse, attendus: list[str], k: int) -> float | None:
+    if not attendus:
+        return None
+    recuperes = set(reponse.passages[:k])
+    return len(recuperes & set(attendus)) / len(set(attendus))
+
+
+def cle(texte: str) -> str:
+    """Normalisation stricte pour comparer les critères (sans espaces ni ponctuation)."""
+    return re.sub(r"[^a-z0-9]", "", normaliser(texte or ""))
+
+
+def demande_clarification(texte: str) -> bool:
+    """Heuristique pour les cas ambigus : demande explicite de précision/critères."""
+    normalise = normaliser(texte or "")
+    marqueurs = [
+        "precis",
+        "critere",
+        "besoin",
+        "peux-tu me donner",
+        "pouvez-vous me donner",
+    ]
+    return any(marqueur in normalise for marqueur in marqueurs)
+
+
+def evaluer(cas: dict, reponse) -> dict:
+    texte = cle(reponse.reponse)
+    criteres = [cle(critere) for critere in cas.get("criteres", [])]
+    absents = [cle(critere) for critere in cas.get("criteres_absents", [])]
+    exactitude = None
+    exactitude_partielle = None
+    if criteres:
+        presents = sum(1 for critere in criteres if critere in texte)
+        exactitude_partielle = round(presents / len(criteres), 3)
+        exactitude = int(
+            presents == len(criteres)
+            and not any(absent in texte for absent in absents)
+        )
+        if any(absent in texte for absent in absents):
+            exactitude_partielle = 0.0
+
+    type_cas = cas["type"]
+    abstention_ok = int(est_abstention(reponse.reponse)) if type_cas == "sans_reponse" else None
+
+    succes = None
+    if type_cas == "documents":
+        succes = exactitude
+    elif type_cas == "sans_reponse":
+        succes = abstention_ok
+    elif type_cas == "ambigus":
+        succes = (
+            int(all(critere in texte for critere in criteres))
+            if criteres
+            else int(demande_clarification(reponse.reponse))
+        )
+
+    citations_ok = None
+    if reponse.citations and cas.get("passages_attendus"):
+        cites = {citation.passage_id.split("§")[0] for citation in reponse.citations}
+        attendus = {passage.split("§")[0] for passage in cas["passages_attendus"]}
+        citations_ok = round(len(cites & attendus) / len(cites), 3)
+
+    return {
+        "recall_at_5": recall(reponse, cas.get("passages_attendus", []), 5),
+        "recall_at_10": recall(reponse, cas.get("passages_attendus", []), 10),
+        "citations_correctes": citations_ok,
+        "fidele": None,
+        "abstention_correcte": abstention_ok,
+        "succes": succes,
+        "exactitude_partielle": exactitude_partielle,
+        "notes": "citations: proxy précision; fidélité: relecture manuelle",
+    }
+
+
+def construire_niveaux(niveaux: list[int], k: int, no_cache: bool = False) -> tuple[dict, LLMClient]:
+    client = LLMClient(enable_cache=not no_cache)
+    passages, _ = charger_corpus(ROOT / "data" / "corpus")
+    bm25 = BM25(passages)
+    dense = DenseIndex.load(ROOT / "data" / "index")
+    retriever = HybridRetriever(passages, bm25, dense, client)
+
+    implementations = {}
+    if 0 in niveaux:
+        implementations[0] = Niveau0(client)
+    if 1 in niveaux:
+        implementations[1] = Niveau1(client, retriever, k=k)
+    if 2 in niveaux or 3 in niveaux:
+        raise SystemExit("Les niveaux 2 et 3 ne sont pas encore branchés (lot 3).")
+    return implementations, client
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cases", type=Path, default=CASES)
     parser.add_argument("--sortie", type=Path, default=SORTIE)
-    parser.add_argument("--niveaux", nargs="*", type=int, default=[0, 1, 2, 3])
+    parser.add_argument("--niveaux", nargs="*", type=int, default=[0, 1])
+    parser.add_argument("--k", type=int, default=8)
+    parser.add_argument("--par-type", type=int, default=0, help="limite par type de cas")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--run", action="store_true", help="exécute l'évaluation (défaut)")
+    parser.add_argument(
+        "--no-cache", action="store_true", help="force les appels API (latence réelle)"
+    )
     args = parser.parse_args()
 
     console = Console()
     chemin = args.cases
     if not chemin.exists() and chemin == CASES:
+        if not args.dry_run:
+            console.print("[red]eval/cases.jsonl absent : impossible de lancer l'éval.[/]")
+            return 1
         chemin = CASES_EXEMPLE
         console.print(f"[yellow]cases.jsonl absent — validation de {CASES_EXEMPLE.name}[/]")
 
@@ -146,7 +268,6 @@ def main() -> int:
         )
 
     initialiser_csv(args.sortie)
-    console.print(f"CSV prêt : {args.sortie}")
 
     if args.dry_run:
         console.print("[green]✅ validation terminée (dry-run).[/]")
@@ -156,11 +277,95 @@ def main() -> int:
         console.print("[red]Aucun cas à exécuter.[/]")
         return 1
 
-    console.print(
-        "[yellow]Les runners des niveaux 0 à 3 ne sont pas encore branchés "
-        "(lot 2/3). Le harnais, les colonnes et le cache sont prêts.[/]"
-    )
-    return 2
+    selection = cases
+    if args.par_type:
+        par_type: dict[str, list[dict]] = defaultdict(list)
+        for cas in cases:
+            par_type[cas["type"]].append(cas)
+        selection = [
+            cas for type_cas in TYPES_ATTENDUS for cas in par_type[type_cas][: args.par_type]
+        ]
+
+    implementations, client = construire_niveaux(args.niveaux, args.k, args.no_cache)
+    date_run = datetime.now(UTC).isoformat(timespec="seconds")
+    lignes: list[dict] = []
+
+    try:
+        for niveau, implementation in implementations.items():
+            console.print(f"\n[bold]Niveau {niveau}[/] — {len(selection)} cas")
+            for index, cas in enumerate(selection, start=1):
+                reponse = implementation.repondre(cas["demande"])
+                metriques = evaluer(cas, reponse)
+                ligne = {
+                    "run_id": client.run_id,
+                    "date": date_run,
+                    "niveau": niveau,
+                    "cas_id": cas["id"],
+                    "type_cas": cas["type"],
+                    "essai": 1,
+                    "modele": reponse.modele,
+                    "session_id": client.session_id,
+                    "reponse": reponse.reponse.replace("\n", " ")[:1000],
+                    "passages_attendus": ";".join(cas.get("passages_attendus", [])),
+                    "passages_obtenus": ";".join(reponse.passages),
+                    "tokens_in": reponse.tokens_in,
+                    "tokens_out": reponse.tokens_out,
+                    "cout_liste_usd": round(reponse.cout_usd, 8),
+                    "allowance_usd": round(reponse.allowance_usd, 8),
+                    "cache_hit": reponse.cache_hit,
+                    "latence_s": round(reponse.latence_s, 3),
+                    "finish_reason": reponse.finish_reason,
+                    **metriques,
+                }
+                lignes.append(ligne)
+                marque = "✓" if metriques["succes"] == 1 else "·"
+                if metriques["succes"] is None:
+                    marque = "–"
+                console.print(f"  [{index:02d}] {marque} {cas['id']} {reponse.latence_s:.1f}s")
+    finally:
+        client.close()
+
+    with args.sortie.open("a", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=COLONNES, extrasaction="ignore")
+        writer.writerows(lignes)
+
+    resume = Table(title="Résumé")
+    resume.add_column("Niveau")
+    resume.add_column("Succès", justify="right")
+    resume.add_column("Exactitude", justify="right")
+    resume.add_column("Exact. part.", justify="right")
+    resume.add_column("Recall@5", justify="right")
+    resume.add_column("Abstention", justify="right")
+    resume.add_column("Tronqués", justify="right")
+    resume.add_column("Coût liste", justify="right")
+    resume.add_column("Tokens", justify="right")
+
+    for niveau in implementations:
+        sous_ensemble = [ligne for ligne in lignes if ligne["niveau"] == niveau]
+        succes = [l["succes"] for l in sous_ensemble if l["succes"] is not None]
+        exact = [l["succes"] for l in sous_ensemble if l["type_cas"] == "documents" and l["succes"] is not None]
+        partiels = [
+            l["exactitude_partielle"]
+            for l in sous_ensemble
+            if l["type_cas"] == "documents" and l["exactitude_partielle"] is not None
+        ]
+        recalls = [l["recall_at_5"] for l in sous_ensemble if l["recall_at_5"] is not None]
+        abst = [l["abstention_correcte"] for l in sous_ensemble if l["abstention_correcte"] is not None]
+        tronques = sum(1 for l in sous_ensemble if l["finish_reason"] == "length")
+        resume.add_row(
+            str(niveau),
+            f"{sum(succes)}/{len(succes)}" if succes else "–",
+            f"{statistics.mean(exact):.2f}" if exact else "–",
+            f"{statistics.mean(partiels):.2f}" if partiels else "–",
+            f"{statistics.mean(recalls):.2f}" if recalls else "–",
+            f"{sum(abst)}/{len(abst)}" if abst else "–",
+            str(tronques),
+            f"{sum(l['cout_liste_usd'] for l in sous_ensemble):.6f} $",
+            str(sum(l["tokens_in"] + l["tokens_out"] for l in sous_ensemble)),
+        )
+    console.print(resume)
+    console.print(f"✅ {len(lignes)} lignes ajoutées à {args.sortie}")
+    return 0
 
 
 if __name__ == "__main__":

@@ -1,7 +1,8 @@
 # Fiche de thème — Parcours Texte
 
 **Titre** : JobPilot — assistant de candidature mesuré pour stage/alternance data & IA
-**Équipe (trinôme)** : Mathis Bretonne, [Membre 2], [Membre 3] — Ing5, ECE Paris
+**Équipe (trinôme)** : BRAUD, VAUTRIN, BRETONNE — Ing5, ECE Paris
+**Rôles** : BRAUD (données & RAG), VAUTRIN (agent & produit), BRETONNE (évaluation & rapport)
 **Date** : 5 décembre 2026
 
 ## Thème et utilisateur visé

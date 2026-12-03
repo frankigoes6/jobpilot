@@ -51,6 +51,19 @@ class Passage(BaseModel):
     tokens_estimes: int = 0
 
 
+class PassageDoc(BaseModel):
+    """Passage du corpus hétérogène : offre, fiche métier ou CV."""
+
+    id: str
+    doc_id: str
+    doc_type: Literal["offre", "fiche", "cv"]
+    offre_id: str = ""
+    section: str
+    numero: int
+    texte: str
+    tokens_estimes: int = 0
+
+
 class CVProfil(BaseModel):
     """Profil extrait du CV, utilisé par le matching et la rédaction."""
 
@@ -92,6 +105,13 @@ class ReponseRAG(BaseModel):
     citations: list[Citation] = Field(default_factory=list)
     abstention: bool = False
     modele: str = ""
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cout_usd: float = 0.0
+    allowance_usd: float = 0.0
+    latence_s: float = 0.0
+    cache_hit: bool = False
+    finish_reason: str = ""
 
 
 class MatchResult(BaseModel):

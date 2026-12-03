@@ -210,7 +210,7 @@ class LLMClient:
         for text in texts:
             key = DiskCache.make_key({"model": model, "text": text})
             hit = self.embed_cache.get(key)
-            if hit is not None:
+            if hit is not None and hit.get("embedding"):
                 vectors.append(hit["embedding"])
             else:
                 vectors.append([])
@@ -237,14 +237,29 @@ class LLMClient:
                     "cache_hit": False,
                 }
             )
-            for item in raw.get("data") or []:
-                index = int(item.get("index", 0))
+            data = raw.get("data") or []
+            indexes = [int(item.get("index", i)) for i, item in enumerate(data)]
+            if (
+                len(set(indexes)) != len(data)
+                or any(index < 0 or index >= len(batch) for index in indexes)
+            ):
+                indexes = list(range(len(data)))
+
+            for position_dans_lot, item in enumerate(data):
+                index = indexes[position_dans_lot]
                 vector = item.get("embedding") or []
-                if start + index < len(batch):
-                    text = batch[index]
-                    key = DiskCache.make_key({"model": model, "text": text})
-                    self.embed_cache.set(key, {"embedding": vector})
-                    vectors[positions[start + index]] = vector
+                if not vector:
+                    raise RuntimeError(
+                        f"Embedding vide pour le texte {batch[index]!r:.80}"
+                    )
+                text = batch[index]
+                key = DiskCache.make_key({"model": model, "text": text})
+                self.embed_cache.set(key, {"embedding": vector})
+                vectors[positions[start + index]] = vector
+
+        if len(vectors) != len(texts) or any(not vector for vector in vectors):
+            manquants = sum(1 for vector in vectors if not vector)
+            raise RuntimeError(f"{manquants} embedding(s) manquant(s) sur {len(texts)}")
         return vectors
 
     # ------------------------------------------------------------------ http

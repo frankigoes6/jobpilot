@@ -32,15 +32,42 @@ uv run python scripts/ping_go.py
 
 `scripts/setup_env.py` peut générer `.env` à partir des fichiers de clés locaux.
 
-## Commandes prévues
+## Commandes
 
 ```bash
-uv run python scripts/ping_go.py          # test de connexion + quotas Go
-uv run python scripts/extract_cv.py       # DOCX -> data/cv/cv.md
-uv run python scripts/snapshot.py         # Jooble -> data/snapshot/offers_*.json
-uv run python eval/eval.py --dry-run      # valide le jeu de 40 cas
-uv run python eval/eval.py --run          # exécute les niveaux et écrit results.csv
+uv run python scripts/ping_go.py              # test de connexion + quotas Go
+uv run python scripts/extract_cv.py           # DOCX -> data/cv/cv.md
+uv run python scripts/snapshot.py             # Jooble -> data/snapshot/offers_*.json
+uv run python scripts/build_corpus.py         # passages + index BM25/embeddings
+uv run python scripts/generer_cases.py        # (re)génère le jeu de 40 cas gelé
+uv run python eval/eval.py --dry-run          # valide le jeu de cas
+uv run python eval/eval.py --run --niveaux 0 1 --no-cache
 ```
+
+`--no-cache` force les appels API pour mesurer la latence réelle. Sans lui, un run
+rejoue les réponses en cache et ne coûte rien.
+
+## État d'avancement (3 décembre)
+
+Niveaux 0 et 1 opérationnels sur 40 cas (`eval/cases.jsonl`, v3), 604 passages.
+
+| Mesure | N0 | N1 |
+| --- | ---: | ---: |
+| Exactitude (20 cas documents) | 0,15 | **1,00** |
+| Recall@5 | 0,00 | **0,93** |
+| Abstention (5 cas) | 5/5 | **5/5** |
+| Clarification (5 cas ambigus) | 3/5 | 0/5 |
+| Coût liste | 0,0044 $ | 0,0106 $ |
+
+Détail et analyse d'erreurs : `results/premiers_resultats.md`.
+Le RAG gagne sur les faits mais perd la clarification : c'est ce que le niveau 2
+(agent) doit corriger.
+
+> ⚠️ **iCloud** : le dossier est sur le Bureau, donc synchronisé. iCloud a déjà
+> renommé un index en `embeddings 2.npy`. Les index sont maintenant nommés par
+> empreinte du corpus pour éviter les conflits. Pour travailler sereinement,
+> suspends la synchronisation du dossier ou déplace le projet hors du Bureau.
+
 
 ## Structure
 
@@ -48,12 +75,17 @@ uv run python eval/eval.py --run          # exécute les niveaux et écrit resul
 configs/pipeline.yaml     paramètres (top 15 LLM, poids, k)
 data/cv/                  CV source + cv.md
 data/snapshot/            offres figées (évaluation reproductible)
+data/corpus/              passages numérotés + fiches métiers
+data/index/               embeddings (nommés par empreinte du corpus)
 src/llm/                  adaptateur OpenCode Go, cache disque, journal des coûts
+src/rag/                  tokenisation, BM25, RRF, index dense, retriever hybride
+src/levels/               N0 (LLM seul) et N1 (RAG)
 src/sources/              Jooble (implémenté), Adzuna (stub)
 src/schemas.py            contrats partagés du trinôme
 eval/cases.jsonl          jeu de test gelé avant le niveau 1
 eval/eval.py              recalcule chaque chiffre du rapport
 results/results.csv       une ligne par essai
+results/premiers_resultats.md  tableau N0 vs N1 et analyse d'erreurs
 fiche_theme.md            fiche de thème (6 décembre)
 ```
 
