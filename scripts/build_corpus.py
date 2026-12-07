@@ -52,7 +52,7 @@ def main() -> int:
     corpus_dir = ROOT / "data" / "corpus"
     sauver_corpus(passages, docs, corpus_dir)
 
-    index_dir = ROOT / "data" / "index"
+    index_dir = settings.chemin_index
     meta_path = index_dir / "embeddings_meta.json"
 
     tokens = sum(p.tokens_estimes for p in passages)
@@ -65,7 +65,11 @@ def main() -> int:
 
     if meta_path.exists() and not args.reembed:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        if meta.get("empreinte_passages") == DenseIndex.empreinte(passages):
+        fichier = index_dir / meta.get("fichier", "embeddings.npy")
+        if (
+            meta.get("empreinte_passages") == DenseIndex.empreinte(passages)
+            and fichier.exists()
+        ):
             print("index dense : déjà à jour (--reembed pour forcer)")
             return 0
 
@@ -81,7 +85,7 @@ def main() -> int:
 
     print(
         f"✅ index : {matrice.shape[0]} × {matrice.shape[1]} — "
-        f"{duree:.1f} s — {ROOT / 'data' / 'index'}"
+        f"{duree:.1f} s — {index_dir}"
     )
     return 0
 

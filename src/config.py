@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     jooble_api_key: str = ""
     jooble_base_url: str = "https://fr.jooble.org/api"
 
+    # Surcharge optionnelle : utile si le projet est dans un dossier synchronisé
+    # (iCloud évince les gros fichiers .npy). Vide = data/index du projet.
+    jobpilot_index_dir: str = ""
+
     llm_top_k: int = 15
     llm_temperature: float = 0.0
     opencode_reasoning_effort: str = "low"
@@ -39,6 +43,13 @@ class Settings(BaseSettings):
     @property
     def has_jooble(self) -> bool:
         return bool(self.jooble_api_key)
+
+    @property
+    def chemin_index(self) -> Path:
+        """Dossier de l'index dense, surchargeable pour éviter iCloud."""
+        if self.jobpilot_index_dir:
+            return Path(self.jobpilot_index_dir).expanduser()
+        return ROOT / "data" / "index"
 
 
 settings = Settings()

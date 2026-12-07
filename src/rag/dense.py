@@ -39,6 +39,9 @@ class DenseIndex:
         # et permet de vérifier que l'index correspond bien au corpus.
         nom = f"embeddings_{empreinte}.npy"
         np.save(dossier / nom, self.vecteurs)
+        (dossier / "passage_ids.json").write_text(
+            json.dumps(self.passage_ids, ensure_ascii=False), encoding="utf-8"
+        )
         (dossier / "embeddings_meta.json").write_text(
             json.dumps(
                 {
@@ -74,14 +77,20 @@ class DenseIndex:
                 f"{fichier} manquant. Relance : uv run python scripts/build_corpus.py"
             )
         vecteurs = np.load(fichier)
-        passages = [
-            json.loads(ligne)
-            for ligne in (dossier.parent / "corpus" / "passages.jsonl")
-            .read_text(encoding="utf-8")
-            .splitlines()
-            if ligne.strip()
-        ]
-        ids = [passage["id"] for passage in passages]
+        ids_path = dossier / "passage_ids.json"
+        if ids_path.exists():
+            ids = json.loads(ids_path.read_text(encoding="utf-8"))
+        else:
+            # Compatibilité avec les index construits avant passage_ids.json :
+            # le corpus était alors dans le dossier voisin.
+            passages = [
+                json.loads(ligne)
+                for ligne in (dossier.parent / "corpus" / "passages.jsonl")
+                .read_text(encoding="utf-8")
+                .splitlines()
+                if ligne.strip()
+            ]
+            ids = [passage["id"] for passage in passages]
         if len(ids) != meta["n_passages"]:
             raise ValueError("Index incohérent avec le corpus : relance build_corpus.py")
         return cls(ids, vecteurs, meta["modele"])

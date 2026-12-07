@@ -1,31 +1,48 @@
 # Premiers résultats — N0 vs N1
 
-**Date** : 3 décembre 2026 · **Modèle** : `deepseek-v4.1-flash` (OpenCode Go)
+**Date** : réponses du 3 décembre 2026, renotées le 7 décembre 2026 · **Modèle** : `deepseek-v4.1-flash` (OpenCode Go)
 **Corpus** : snapshot Jooble du 03/12 (268 offres) + 12 fiches métiers + CV = **604 passages**
-**Jeu de test** : 40 cas gelés (`eval/cases.jsonl`, v3) · **k = 8** · température 0 · `reasoning_effort=low`
-**Exécution** : `uv run python eval/eval.py --run --niveaux 0 1 --no-cache`
+**Jeu de test** : 40 cas, **v4** (`eval/cases.jsonl`) · **k = 8** · température 0 · `reasoning_effort=low`
+**Exécution** : `uv run python eval/eval.py --run --niveaux 0 1` (depuis le cache, coût API nul)
 
 ## Tableau comparatif
 
 | Mesure | N0 — LLM seul | N1 — RAG |
 | --- | ---: | ---: |
-| Succès global (cas notés) | 11/30 | **25/30** |
+| Succès global (40 cas notés) | 11/40 | **25/40** |
 | Exactitude stricte (20 cas documents) | 0,15 | **1,00** |
 | Exactitude partielle | 0,15 | **1,00** |
 | Recall@5 | 0,00 | **0,93** |
 | Abstention correcte (5 cas sans réponse) | 5/5 | **5/5** |
 | Clarification correcte (5 cas ambigus) | 3/5 | **0/5** |
+| Cas multi-étapes réussis | 0/10 | **0/10** |
 | Citations correctes (proxy, 20 cas) | — | **0,98** |
 | Troncatures (`finish_reason=length`) | 0 | 0 |
 | Tokens (entrée + sortie) | 10 727 | 42 554 |
-| Latence moyenne | 2,64 s | 3,36 s |
+| Latence moyenne (run initial) | 2,64 s | 3,36 s |
 | Coût liste total | 0,0044 $ | 0,0106 $ |
+
+## Ce que change la v4 du jeu de test
+
+- **D07 corrigé** : la réponse attendue ne cite plus O207, qui reste interdit par
+  `criteres_absents`. La réponse idéale n'est plus notée fausse.
+- **`sans_reponse` élargi** : « non précisé », « aucune offre » ou « n'est pas
+  mentionné » comptent désormais comme une réussite, au même titre que
+  « Je ne sais pas ». Les réponses N0/N1 restent identiques, donc les chiffres ne
+  bougent pas ; le niveau 2 ne sera plus pénalisé pour une réponse plus utile.
+- **Multi-étapes notés** : chaque cas M déclare ses outils, ses artefacts et la
+  confirmation attendue. N0 et N1 n'ayant pas d'outils, ils obtiennent **0/10** :
+  c'est la ligne de base qui justifie l'agent.
+- **M09 gelé** : `data/suivi/suivi_demo.xlsx` fournit des dates fixes au 2026-12-03.
+
+Aucun cas documentaire n'a été assoupli : l'exactitude N0/N1 est inchangée.
 
 ## Comparaison cas par cas
 
 - **17 cas améliorés** : D01 → D09, D13 → D20 (toutes les questions factuelles sur les offres, les fiches et le CV).
 - **3 cas dégradés** : A02, A04, A05 — tous des cas **ambigus**.
 - **0 cas inchangé** parmi les cas notés.
+- **0/10 cas multi-étapes** pour N0 comme pour N1 : sans outils, ni lettre, ni CV, ni écriture dans le suivi, l'action demandée est hors de portée. C'est attendu, et c'est le point de départ du niveau 2.
 
 ## Cinq erreurs du niveau 0
 
@@ -55,6 +72,8 @@
 2. **Corpus de snippets.** Jooble ne fournit qu'un extrait : les réponses sont justes mais parfois moins détaillées que l'offre réelle.
 3. **Proxy de citations.** La « correction » est calculée par correspondance de document, pas par relecture humaine ; la fidélité sera annotée manuellement sur 20 lettres au niveau 3.
 4. **Heuristique des cas ambigus.** Elle détecte les demandes de précision par mots-clés ; une relecture manuelle reste nécessaire pour le rapport.
+5. **Critères littéraux.** D13 et D17 exigent une formulation précise (« suivi de candidatures », « intelligence artificielle ») : une paraphrase correcte (« ATS », « IA ») échouerait. Les deux passent, mais la métrique est fragile et doit être lue avec la réponse.
+6. **Questions à liste exhaustive.** D01 et D02 demandent de citer 3 offres : le Recall@5 est structurellement sévère (0,67 sur D01) même quand la réponse est correcte. Le Recall@10 est plus juste pour ce type de question.
 
 ## Interprétation
 

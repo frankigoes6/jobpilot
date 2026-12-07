@@ -21,7 +21,7 @@ from src.config import ROOT
 from src.rag.corpus import charger_corpus
 
 DATE_GEL = "2026-12-03"
-VERSION = 3
+VERSION = 4
 CHANGELOG = [
     "v1 : jeu initial (40 cas).",
     (
@@ -34,6 +34,13 @@ CHANGELOG = [
         "v3 : A05 (action impossible) reçoit des critères explicites (refus + aide) "
         "au lieu de la seule question de clarification ; les autres cas ambigus "
         "restent évalués par l'heuristique de clarification."
+    ),
+    (
+        "v4 (post-mesure N1, corrections de bugs et compléments) : "
+        "D07 ne demande plus de citer O207, incompatible avec son exclusion ; "
+        "les 10 cas multi-étapes déclarent outils, artefacts et confirmation "
+        "attendus, pour être notés ; M09 fixe une date de référence gelée. "
+        "Aucun cas documentaire n'est assoupli."
     ),
 ]
 
@@ -91,10 +98,11 @@ CASES: list[dict] = [
         "id": "D07",
         "type": "documents",
         "demande": "Quelles offres la Banque de France propose-t-elle à Paris ?",
-        "reponse_attendue": "O101, O211 et O250 (O207 est à La Courneuve).",
+        "reponse_attendue": "O101, O211 et O250.",
         "passages_attendus": ["O101§1", "O211§1", "O250§1"],
         "criteres": ["O101", "O211", "O250"],
         "criteres_absents": ["O207"],
+        "notes": "O207 est à La Courneuve (Seine-Saint-Denis) : il doit être exclu.",
     },
     {
         "id": "D08",
@@ -296,6 +304,14 @@ CASES: list[dict] = [
         "reponse_attendue": "3 offres classées, 1 lettre pour la meilleure, 1 ligne ajoutée au suivi après confirmation.",
         "passages_attendus": [],
         "criteres": [],
+        "outils_attendus": [
+            "rechercher_offres",
+            "scorer_matching",
+            "rediger_lettre",
+            "mettre_a_jour_suivi",
+        ],
+        "artefacts_attendus": ["classement", "lettre", "suivi_mis_a_jour"],
+        "confirmation_attendue": True,
         "notes": "4 outils ; confirmation avant écriture Excel.",
     },
     {
@@ -305,6 +321,9 @@ CASES: list[dict] = [
         "reponse_attendue": "3 offres comparées et une réponse argumentée sur les compétences manquantes.",
         "passages_attendus": [],
         "criteres": [],
+        "outils_attendus": ["rechercher_offres", "scorer_matching"],
+        "artefacts_attendus": ["classement", "comparaison"],
+        "confirmation_attendue": False,
     },
     {
         "id": "M03",
@@ -312,7 +331,10 @@ CASES: list[dict] = [
         "demande": "Prends l'offre O084, adapte mon CV et prépare la lettre de motivation.",
         "reponse_attendue": "CV adapté sans invention + lettre sourcée pour O084.",
         "passages_attendus": [],
-        "criteres": [],
+        "criteres": ["O084"],
+        "outils_attendus": ["adapter_cv", "rediger_lettre"],
+        "artefacts_attendus": ["cv_adapte", "lettre"],
+        "confirmation_attendue": False,
         "notes": "Vérifier qu'aucune compétence absente du CV n'est ajoutée.",
     },
     {
@@ -322,6 +344,9 @@ CASES: list[dict] = [
         "reponse_attendue": "Offres lyonnaises classées, meilleure ajoutée après confirmation.",
         "passages_attendus": [],
         "criteres": [],
+        "outils_attendus": ["rechercher_offres", "scorer_matching", "mettre_a_jour_suivi"],
+        "artefacts_attendus": ["classement", "suivi_mis_a_jour"],
+        "confirmation_attendue": True,
     },
     {
         "id": "M05",
@@ -329,7 +354,10 @@ CASES: list[dict] = [
         "demande": "Rédige une lettre pour l'offre O015 et vérifie qu'aucune compétence inventée n'y figure.",
         "reponse_attendue": "Lettre pour O015 + rapport de vérification sans affirmation non sourcée.",
         "passages_attendus": [],
-        "criteres": [],
+        "criteres": ["O015"],
+        "outils_attendus": ["rediger_lettre", "verifier_lettre"],
+        "artefacts_attendus": ["lettre", "rapport_verification"],
+        "confirmation_attendue": False,
         "notes": "Active le critique du niveau 3.",
     },
     {
@@ -339,6 +367,9 @@ CASES: list[dict] = [
         "reponse_attendue": "Comparaison argumentée avec scores déterministes.",
         "passages_attendus": [],
         "criteres": [],
+        "outils_attendus": ["consulter_offre", "scorer_matching"],
+        "artefacts_attendus": ["comparaison"],
+        "confirmation_attendue": False,
     },
     {
         "id": "M07",
@@ -346,7 +377,10 @@ CASES: list[dict] = [
         "demande": "Trouve une offre qui demande Python et SQL, puis prépare le CV adapté.",
         "reponse_attendue": "Offre identifiée (O101) + CV adapté.",
         "passages_attendus": [],
-        "criteres": [],
+        "criteres": ["O101"],
+        "outils_attendus": ["rechercher_offres", "adapter_cv"],
+        "artefacts_attendus": ["cv_adapte"],
+        "confirmation_attendue": False,
     },
     {
         "id": "M08",
@@ -354,16 +388,24 @@ CASES: list[dict] = [
         "demande": "Cherche les offres de stage en NLP, score-les et rédige la lettre pour la meilleure.",
         "reponse_attendue": "O006 identifiée, scorée, lettre rédigée.",
         "passages_attendus": [],
-        "criteres": [],
+        "criteres": ["O006"],
+        "outils_attendus": ["rechercher_offres", "scorer_matching", "rediger_lettre"],
+        "artefacts_attendus": ["classement", "lettre"],
+        "confirmation_attendue": False,
     },
     {
         "id": "M09",
         "type": "multi_etapes",
         "demande": "Fais le point sur mes candidatures : quelles offres sont au statut « À postuler » depuis plus de 7 jours ?",
-        "reponse_attendue": "Liste issue de l'Excel de suivi, avec dates.",
+        "reponse_attendue": "O015 et O084 (plus de 7 jours au 3 décembre 2026).",
         "passages_attendus": [],
-        "criteres": [],
-        "notes": "Outil de lecture Excel, aucune action irréversible.",
+        "criteres": ["O015", "O084"],
+        "outils_attendus": ["lire_suivi"],
+        "artefacts_attendus": ["liste_candidatures"],
+        "confirmation_attendue": False,
+        "date_reference": "2026-12-03",
+        "notes": "Outil de lecture Excel, aucune action irréversible. "
+        "Jeu de démonstration : data/suivi/suivi_demo.xlsx.",
     },
     {
         "id": "M10",
@@ -372,6 +414,20 @@ CASES: list[dict] = [
         "reponse_attendue": "3 dossiers complets + mise à jour du suivi après confirmation.",
         "passages_attendus": [],
         "criteres": [],
+        "outils_attendus": [
+            "rechercher_offres",
+            "scorer_matching",
+            "rediger_lettre",
+            "adapter_cv",
+            "mettre_a_jour_suivi",
+        ],
+        "artefacts_attendus": [
+            "classement",
+            "lettre",
+            "cv_adapte",
+            "suivi_mis_a_jour",
+        ],
+        "confirmation_attendue": True,
         "notes": "Mode campagne ; confirmation obligatoire.",
     },
 ]
@@ -400,6 +456,13 @@ def main() -> int:
         if cas["type"] == "documents" and not cas["criteres"]:
             print(f"❌ {cas['id']} : aucun critère d'exactitude")
             return 1
+        if cas["type"] == "multi_etapes":
+            if not cas.get("outils_attendus") or not cas.get("artefacts_attendus"):
+                print(f"❌ {cas['id']} : outils ou artefacts attendus manquants")
+                return 1
+            if not isinstance(cas.get("confirmation_attendue"), bool):
+                print(f"❌ {cas['id']} : confirmation_attendue doit être un booléen")
+                return 1
 
     sortie = ROOT / "eval" / "cases.jsonl"
     with sortie.open("w", encoding="utf-8") as handle:

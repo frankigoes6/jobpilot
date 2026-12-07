@@ -3,11 +3,12 @@
 *.rtf
 
 # Environnement Python
-.venv/
+.venv
 __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
+*.icloud
 
 # Sorties régénérables
 cache/

@@ -1,8 +1,9 @@
 # Archives des exécutions
 
 Ces fichiers conservent les runs intermédiaires, pour la traçabilité. **Le run de
-référence est `../results.csv`** (80 lignes, niveaux 0 et 1, exécution sans cache
-du 3 décembre 2026).
+référence est `../results.csv`** : 80 lignes, niveaux 0 et 1, ré-exécuté depuis le
+cache le 7 décembre 2026 après le passage du jeu de test en **v4** (les réponses
+sont celles du 3 décembre, renotées avec les règles v4).
 
 | Fichier | Contenu | Pourquoi il est archivé |
 | --- | --- | --- |
@@ -10,6 +11,7 @@ du 3 décembre 2026).
 | `results_v1_2026-12-03.csv` | 80 lignes | bug : les codes d'offre n'étaient pas indexés ; 6 réponses tronquées |
 | `results_v2_2026-12-03.csv` | 80 lignes | correction du corpus et de `max_tokens`, sans exactitude partielle |
 | `results_v3_cached_2026-12-03.csv` | 80 lignes | re-run depuis le cache, latence nulle |
+| `results_v3_nocache_2026-12-03.csv` | 80 lignes | run de référence avant v4 (cas multi-étapes non notés, `sans_reponse` limité à l'abstention) |
 
 Les corrections sont documentées dans le changelog de `scripts/generer_cases.py`
-(versions v2 et v3 du jeu de test).
+(versions v2, v3 et v4 du jeu de test).

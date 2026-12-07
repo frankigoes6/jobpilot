@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rich.console import Console
 from rich.table import Table
 
-from src.config import ROOT
+from src.config import ROOT, settings
 from src.levels.common import est_abstention
 from src.levels.n0 import Niveau0
 from src.levels.n1 import Niveau1
@@ -69,6 +69,14 @@ COLONNES = [
     "abstention_correcte",
     "succes",
     "exactitude_partielle",
+    "outils_attendus",
+    "outils_obtenus",
+    "outils_ok",
+    "artefacts_attendus",
+    "artefacts_obtenus",
+    "artefacts_ok",
+    "confirmation_attendue",
+    "confirmation_ok",
     "tokens_in",
     "tokens_out",
     "cout_liste_usd",
@@ -137,6 +145,35 @@ def cle(texte: str) -> str:
     return re.sub(r"[^a-z0-9]", "", normaliser(texte or ""))
 
 
+def constat_absence(texte: str) -> bool:
+    """Réponse correcte à une question sans réponse : abstention OU absence explicite.
+
+    « Je ne sais pas » est la formulation minimale, mais « le salaire n'est pas
+    précisé » ou « aucune offre ne mentionne Docker » sont plus utiles et tout
+    aussi fidèles. Les deux sont acceptés, pour tous les niveaux.
+    """
+    normalise = normaliser(texte or "").replace("'", " ")
+    motifs = (
+        "non precise",
+        "non renseigne",
+        "pas precise",
+        "pas renseigne",
+        "pas mentionne",
+        "ne mentionne pas",
+        "n est pas mentionne",
+        "n est pas indique",
+        "n est pas precise",
+        "ne precise pas",
+        "aucune offre",
+        "aucune information",
+        "aucun salaire",
+        "pas d information",
+        "pas disponible",
+        "non disponible",
+    )
+    return any(motif in normalise for motif in motifs)
+
+
 def demande_clarification(texte: str) -> bool:
     """Heuristique pour les cas ambigus : demande explicite de précision/critères."""
     normalise = normaliser(texte or "")
@@ -167,7 +204,30 @@ def evaluer(cas: dict, reponse) -> dict:
             exactitude_partielle = 0.0
 
     type_cas = cas["type"]
-    abstention_ok = int(est_abstention(reponse.reponse)) if type_cas == "sans_reponse" else None
+    abstention_ok = None
+    if type_cas == "sans_reponse":
+        abstention_ok = int(
+            est_abstention(reponse.reponse) or constat_absence(reponse.reponse)
+        )
+
+    outils_attendus = list(cas.get("outils_attendus", []))
+    outils_obtenus = list(getattr(reponse, "outils_appeles", []) or [])
+    artefacts_attendus = list(cas.get("artefacts_attendus", []))
+    artefacts_obtenus = list(getattr(reponse, "artefacts", []) or [])
+    outils_ok = (
+        int(set(outils_attendus) <= set(outils_obtenus)) if outils_attendus else None
+    )
+    artefacts_ok = (
+        int(set(artefacts_attendus) <= set(artefacts_obtenus))
+        if artefacts_attendus
+        else None
+    )
+    confirmation_attendue = bool(cas.get("confirmation_attendue", False))
+    confirmation_ok = (
+        int(bool(getattr(reponse, "confirmation_demandee", False)))
+        if confirmation_attendue
+        else None
+    )
 
     succes = None
     if type_cas == "documents":
@@ -180,6 +240,13 @@ def evaluer(cas: dict, reponse) -> dict:
             if criteres
             else int(demande_clarification(reponse.reponse))
         )
+    elif type_cas == "multi_etapes":
+        controles = [
+            controle
+            for controle in (outils_ok, artefacts_ok, confirmation_ok, exactitude)
+            if controle is not None
+        ]
+        succes = int(bool(controles) and all(controles))
 
     citations_ok = None
     if reponse.citations and cas.get("passages_attendus"):
@@ -195,7 +262,18 @@ def evaluer(cas: dict, reponse) -> dict:
         "abstention_correcte": abstention_ok,
         "succes": succes,
         "exactitude_partielle": exactitude_partielle,
-        "notes": "citations: proxy précision; fidélité: relecture manuelle",
+        "outils_attendus": ";".join(outils_attendus),
+        "outils_obtenus": ";".join(outils_obtenus),
+        "outils_ok": outils_ok,
+        "artefacts_attendus": ";".join(artefacts_attendus),
+        "artefacts_obtenus": ";".join(artefacts_obtenus),
+        "artefacts_ok": artefacts_ok,
+        "confirmation_attendue": int(confirmation_attendue),
+        "confirmation_ok": confirmation_ok,
+        "notes": (
+            "sans_reponse: abstention ou absence explicite; "
+            "citations: proxy précision; fidélité: relecture manuelle"
+        ),
     }
 
 
@@ -203,7 +281,7 @@ def construire_niveaux(niveaux: list[int], k: int, no_cache: bool = False) -> tu
     client = LLMClient(enable_cache=not no_cache)
     passages, _ = charger_corpus(ROOT / "data" / "corpus")
     bm25 = BM25(passages)
-    dense = DenseIndex.load(ROOT / "data" / "index")
+    dense = DenseIndex.load(settings.chemin_index)
     retriever = HybridRetriever(passages, bm25, dense, client)
 
     implementations = {}
@@ -336,6 +414,7 @@ def main() -> int:
     resume.add_column("Exact. part.", justify="right")
     resume.add_column("Recall@5", justify="right")
     resume.add_column("Abstention", justify="right")
+    resume.add_column("Multi", justify="right")
     resume.add_column("Tronqués", justify="right")
     resume.add_column("Coût liste", justify="right")
     resume.add_column("Tokens", justify="right")
@@ -351,6 +430,11 @@ def main() -> int:
         ]
         recalls = [l["recall_at_5"] for l in sous_ensemble if l["recall_at_5"] is not None]
         abst = [l["abstention_correcte"] for l in sous_ensemble if l["abstention_correcte"] is not None]
+        multi = [
+            l["succes"]
+            for l in sous_ensemble
+            if l["type_cas"] == "multi_etapes" and l["succes"] is not None
+        ]
         tronques = sum(1 for l in sous_ensemble if l["finish_reason"] == "length")
         resume.add_row(
             str(niveau),
@@ -359,6 +443,7 @@ def main() -> int:
             f"{statistics.mean(partiels):.2f}" if partiels else "–",
             f"{statistics.mean(recalls):.2f}" if recalls else "–",
             f"{sum(abst)}/{len(abst)}" if abst else "–",
+            f"{sum(multi)}/{len(multi)}" if multi else "–",
             str(tronques),
             f"{sum(l['cout_liste_usd'] for l in sous_ensemble):.6f} $",
             str(sum(l["tokens_in"] + l["tokens_out"] for l in sous_ensemble)),

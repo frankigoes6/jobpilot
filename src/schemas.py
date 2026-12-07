@@ -112,6 +112,10 @@ class ReponseRAG(BaseModel):
     latence_s: float = 0.0
     cache_hit: bool = False
     finish_reason: str = ""
+    # Traçabilité de l'agent (niveaux 2 et 3) ; vides pour N0 et N1.
+    outils_appeles: list[str] = Field(default_factory=list)
+    artefacts: list[str] = Field(default_factory=list)
+    confirmation_demandee: bool = False
 
 
 class MatchResult(BaseModel):

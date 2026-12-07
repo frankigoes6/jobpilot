@@ -40,6 +40,7 @@ uv run python scripts/extract_cv.py           # DOCX -> data/cv/cv.md
 uv run python scripts/snapshot.py             # Jooble -> data/snapshot/offers_*.json
 uv run python scripts/build_corpus.py         # passages + index BM25/embeddings
 uv run python scripts/generer_cases.py        # (re)génère le jeu de 40 cas gelé
+uv run python scripts/creer_suivi_demo.py     # Excel de suivi à dates gelées (cas M09)
 uv run python eval/eval.py --dry-run          # valide le jeu de cas
 uv run python eval/eval.py --run --niveaux 0 1 --no-cache
 ```
@@ -47,16 +48,18 @@ uv run python eval/eval.py --run --niveaux 0 1 --no-cache
 `--no-cache` force les appels API pour mesurer la latence réelle. Sans lui, un run
 rejoue les réponses en cache et ne coûte rien.
 
-## État d'avancement (3 décembre)
+## État d'avancement (7 décembre)
 
-Niveaux 0 et 1 opérationnels sur 40 cas (`eval/cases.jsonl`, v3), 604 passages.
+Niveaux 0 et 1 opérationnels sur 40 cas (`eval/cases.jsonl`, v4), 604 passages.
 
 | Mesure | N0 | N1 |
 | --- | ---: | ---: |
+| Succès global | 11/40 | **25/40** |
 | Exactitude (20 cas documents) | 0,15 | **1,00** |
 | Recall@5 | 0,00 | **0,93** |
 | Abstention (5 cas) | 5/5 | **5/5** |
 | Clarification (5 cas ambigus) | 3/5 | 0/5 |
+| Multi-étapes (10 cas) | 0/10 | **0/10** |
 | Coût liste | 0,0044 $ | 0,0106 $ |
 
 Détail et analyse d'erreurs : `results/premiers_resultats.md`.
@@ -64,9 +67,11 @@ Le RAG gagne sur les faits mais perd la clarification : c'est ce que le niveau 2
 (agent) doit corriger.
 
 > ⚠️ **iCloud** : le dossier est sur le Bureau, donc synchronisé. iCloud a déjà
-> renommé un index en `embeddings 2.npy`. Les index sont maintenant nommés par
-> empreinte du corpus pour éviter les conflits. Pour travailler sereinement,
-> suspends la synchronisation du dossier ou déplace le projet hors du Bureau.
+> renommé puis évincé des index (`embeddings 2.npy`, fichier `.icloud`). Les index
+> sont nommés par empreinte du corpus, et le vrai dossier d'index est déplacé
+> hors iCloud via `JOBPILOT_INDEX_DIR` (voir `.env`). Le venv `.venv` pointe aussi
+> vers `~/.venvs/jobpilot` pour la même raison. Sans cette variable, le code
+> retombe sur `data/index/`.
 
 
 ## Structure
@@ -76,7 +81,8 @@ configs/pipeline.yaml     paramètres (top 15 LLM, poids, k)
 data/cv/                  CV source + cv.md
 data/snapshot/            offres figées (évaluation reproductible)
 data/corpus/              passages numérotés + fiches métiers
-data/index/               embeddings (nommés par empreinte du corpus)
+data/suivi/               Excel de démonstration (dates gelées, cas M09)
+data/index/               embeddings (surchargeable par JOBPILOT_INDEX_DIR)
 src/llm/                  adaptateur OpenCode Go, cache disque, journal des coûts
 src/rag/                  tokenisation, BM25, RRF, index dense, retriever hybride
 src/levels/               N0 (LLM seul) et N1 (RAG)
