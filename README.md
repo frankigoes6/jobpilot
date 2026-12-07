@@ -43,6 +43,7 @@ uv run python scripts/generer_cases.py        # (re)génère le jeu de 40 cas ge
 uv run python scripts/creer_suivi_demo.py     # Excel de suivi à dates gelées (cas M09)
 uv run python eval/eval.py --dry-run          # valide le jeu de cas
 uv run python eval/eval.py --run --niveaux 0 1 --no-cache
+uv run python scripts/rescorer_results.py --source results/archive/<run>.csv
 ```
 
 `--no-cache` force les appels API pour mesurer la latence réelle. Sans lui, un run

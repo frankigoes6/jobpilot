@@ -3,7 +3,7 @@
 **Date** : réponses du 3 décembre 2026, renotées le 7 décembre 2026 · **Modèle** : `deepseek-v4.1-flash` (OpenCode Go)
 **Corpus** : snapshot Jooble du 03/12 (268 offres) + 12 fiches métiers + CV = **604 passages**
 **Jeu de test** : 40 cas, **v4** (`eval/cases.jsonl`) · **k = 8** · température 0 · `reasoning_effort=low`
-**Exécution** : `uv run python eval/eval.py --run --niveaux 0 1` (depuis le cache, coût API nul)
+**Exécution** : run réel du 3 décembre (`results/archive/results_v3_nocache_2026-12-03.csv`), renoté avec les règles v4 par `scripts/rescorer_results.py` (aucun appel API)
 
 ## Tableau comparatif
 

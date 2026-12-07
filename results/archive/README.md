@@ -1,9 +1,10 @@
 # Archives des exécutions
 
 Ces fichiers conservent les runs intermédiaires, pour la traçabilité. **Le run de
-référence est `../results.csv`** : 80 lignes, niveaux 0 et 1, ré-exécuté depuis le
-cache le 7 décembre 2026 après le passage du jeu de test en **v4** (les réponses
-sont celles du 3 décembre, renotées avec les règles v4).
+référence est `../results.csv`** : 80 lignes, niveaux 0 et 1, obtenu en renotant
+le run réel du 3 décembre (`results_v3_nocache_2026-12-03.csv`) avec les règles
+**v4** le 7 décembre 2026, via `scripts/rescorer_results.py`. Aucune réponse n'a
+été régénérée : seules les règles de notation ont changé.
 
 | Fichier | Contenu | Pourquoi il est archivé |
 | --- | --- | --- |
