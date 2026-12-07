@@ -93,3 +93,6 @@ structurellement **0/10**. C'est la mesure de référence qui justifie le niveau
 | v2 | D13 accepte « suivi de candidatures » ; D20 reformulé sur un fait vérifiable (salaire O265) |
 | v3 | A05 reçoit des critères explicites (refus + aide) |
 | v4 | correction du bug D07 (O207 ne peut plus être à la fois exclu et attendu) ; champs `outils_attendus`, `artefacts_attendus`, `confirmation_attendue` ajoutés aux 10 cas multi-étapes ; date de référence de M09 gelée |
+| v5 | A05 accepte « je ne peux pas … lettre » (refus + alternative) |
+| v6 | D06 documente O137, 4e alternance ISCOD Data Analyst en IDF ; M06 n'exige plus `consulter_offre`, inutile pour comparer deux scores |
+| v7 | D07 ne pénalise plus la mention d'O207 comme offre exclue ; l'Excel de suivi est réinitialisé avant chaque cas N2/N3 (isolation de M09) |

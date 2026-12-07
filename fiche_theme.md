@@ -17,22 +17,22 @@ membres du trinôme ; le système accepte n'importe quel CV déposé dans `data/
 
 | Donnée | Source | Licence / conditions | Taille |
 | --- | --- | --- | --- |
-| Offres d'emploi | API **Jooble** (`jooble.org/api`), clé gratuite | CGU Jooble : usage personnel/académique, pas de redistribution ; limite annoncée 100 req/j | snapshot figé de ~250 offres (6 requêtes, 04/12/2026) |
-| CV | document personnel de l'utilisateur (DOCX) | consentement écrit de l'intéressé | 1 CV, ~2 500 caractères |
+| Offres d'emploi | API **Jooble** (`fr.jooble.org/api`), clé gratuite | CGU Jooble : usage personnel/académique, pas de redistribution ; limite annoncée 100 req/j | snapshot figé de **268 offres** (16 requêtes, 03/12/2026) |
+| CV | document personnel de l'utilisateur (DOCX) | consentement écrit de l'intéressé | 1 CV, 3 420 caractères |
 | Fiches métiers / référentiel de compétences | rédigées par l'équipe | CC BY 4.0 | 12 fiches, ~8 000 caractères |
 
 Le snapshot est versionné pour rendre l'évaluation reproductible ; l'API live n'est
-utilisée qu'au niveau 2 (outil `consulter_offre`) et dans la vidéo. Aucune donnée
-personnelle de recruteur n'est stockée.
+utilisée que pour la démonstration et la vidéo. Aucune donnée personnelle de recruteur
+n'est stockée.
 
 ## Trois demandes typiques
 
-1. **Recherche documentaire** — « Quelles offres d'alternance data à Paris demandent
-   Python et SQL ? » → liste d'offres **citées** (`O12`, `O45`, `O77`).
+1. **Recherche documentaire** — « Quelles offres d'alternance Data Analyst à Paris ? »
+   → liste d'offres **citées** (`O015`, `O154`, `O182`).
 2. **Multi-étapes** — « Trouve les 3 offres les plus proches de mon CV, calcule leur
    score, rédige la lettre pour la meilleure et ajoute-la au suivi. » → 4 outils,
    confirmation avant écriture dans l'Excel.
-3. **Sans réponse** — « L'offre O42 propose-t-elle du télétravail total ? » → le corpus
+3. **Sans réponse** — « L'offre O015 propose-t-elle du télétravail total ? » → le corpus
    ne le dit pas : « je ne sais pas » (abstention).
 
 ## Critère de réussite chiffré

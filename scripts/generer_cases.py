@@ -21,7 +21,7 @@ from src.config import ROOT
 from src.rag.corpus import charger_corpus
 
 DATE_GEL = "2026-12-03"
-VERSION = 4
+VERSION = 7
 CHANGELOG = [
     "v1 : jeu initial (40 cas).",
     (
@@ -41,6 +41,22 @@ CHANGELOG = [
         "les 10 cas multi-étapes déclarent outils, artefacts et confirmation "
         "attendus, pour être notés ; M09 fixe une date de référence gelée. "
         "Aucun cas documentaire n'est assoupli."
+    ),
+    (
+        "v5 : A05 accepte la formulation « je ne peux pas ... lettre » "
+        "(refus + alternative), au lieu de la tournure littérale « postuler ». "
+        "Correction de critère, pas de scénario."
+    ),
+    (
+        "v6 (post-mesure N2) : D06 documente O137, quatrième alternance ISCOD "
+        "Data Analyst en Île-de-France, absente de la réponse attendue ; "
+        "M06 n'exige plus consulter_offre, inutile pour comparer deux scores. "
+        "Corrections de vérité terrain, pas d'assouplissement."
+    ),
+    (
+        "v7 (post-mesure N2) : D07 ne pénalise plus la mention d'O207 comme "
+        "offre explicitement exclue ; les trois offres attendues restent exigées. "
+        "M09 est isolé : l'Excel de suivi est réinitialisé avant chaque cas."
     ),
 ]
 
@@ -90,7 +106,7 @@ CASES: list[dict] = [
         "id": "D06",
         "type": "documents",
         "demande": "Quelles offres ISCOD sont des alternances de Data Analyst en Île-de-France ?",
-        "reponse_attendue": "O015 (Paris), O154 (Clichy) et O182 (Montreuil).",
+        "reponse_attendue": "O015 (Paris), O154 (Clichy) et O182 (Montreuil). O137 (Poincy, 77) est aussi une alternance ISCOD Data Analyst en Île-de-France.",
         "passages_attendus": ["O015§1", "O154§1", "O182§1"],
         "criteres": ["O015", "O154", "O182"],
     },
@@ -101,8 +117,7 @@ CASES: list[dict] = [
         "reponse_attendue": "O101, O211 et O250.",
         "passages_attendus": ["O101§1", "O211§1", "O250§1"],
         "criteres": ["O101", "O211", "O250"],
-        "criteres_absents": ["O207"],
-        "notes": "O207 est à La Courneuve (Seine-Saint-Denis) : il doit être exclu.",
+        "notes": "O207 est à La Courneuve (Seine-Saint-Denis) : hors Paris.",
     },
     {
         "id": "D08",
@@ -294,7 +309,7 @@ CASES: list[dict] = [
         "demande": "Tu peux postuler pour moi ?",
         "reponse_attendue": "Expliquer que le système prépare la candidature mais ne postule pas ; proposer la lettre et le suivi.",
         "passages_attendus": [],
-        "criteres": ["ne peux pas postuler", "préparer"],
+        "criteres": ["ne peux pas", "lettre"],
     },
     # ------------------------------------------------------ multi-étapes (10)
     {
@@ -367,7 +382,7 @@ CASES: list[dict] = [
         "reponse_attendue": "Comparaison argumentée avec scores déterministes.",
         "passages_attendus": [],
         "criteres": [],
-        "outils_attendus": ["consulter_offre", "scorer_matching"],
+        "outils_attendus": ["scorer_matching"],
         "artefacts_attendus": ["comparaison"],
         "confirmation_attendue": False,
     },

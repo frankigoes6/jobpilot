@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import re
-
+from src.citations import est_abstention, extraire_citations
 from src.rag.retriever import Resultat
-from src.rag.tokenize import normaliser
 
 SYSTEM_PROMPT = (
     "Tu es un assistant de recherche d'emploi pour un étudiant en data et IA. "
@@ -12,7 +10,13 @@ SYSTEM_PROMPT = (
     "Si tu ne disposes pas de l'information, tu réponds exactement : « Je ne sais pas. »"
 )
 
-MOTIF_CITATION = re.compile(r"\[((?:O\d{3}|F\d{2}|CV)§\d+)\]")
+__all__ = [
+    "SYSTEM_PROMPT",
+    "est_abstention",
+    "extraire_citations",
+    "formater_passages",
+    "prompt_n1",
+]
 
 
 def formater_passages(resultats: list[Resultat]) -> str:
@@ -35,11 +39,3 @@ Consignes :
 3. Ne cite que les passages qui contiennent directement l'information utilisée ; n'ajoute pas de citation décorative.
 4. Si les passages ne permettent pas de répondre, réponds exactement : Je ne sais pas.
 5. Sois concis : trois phrases maximum pour une question factuelle."""
-
-
-def extraire_citations(texte: str) -> list[str]:
-    return MOTIF_CITATION.findall(texte or "")
-
-
-def est_abstention(texte: str) -> bool:
-    return "je ne sais pas" in normaliser(texte or "")

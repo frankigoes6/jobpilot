@@ -6,8 +6,8 @@ llm:
   embed_model: qwen3-embedding-8b
   temperature: 0.0
   max_tokens_answer: 1200
-  max_tokens_letter: 1600
-  max_tokens_critic: 1200
+  max_tokens_letter: 5000
+  max_tokens_critic: 4000
   # Anti-gaspi : seules les N meilleures offres passent au LLM.
   top_k_llm: 15
 

@@ -43,6 +43,7 @@ uv run python scripts/generer_cases.py        # (re)génère le jeu de 40 cas ge
 uv run python scripts/creer_suivi_demo.py     # Excel de suivi à dates gelées (cas M09)
 uv run python eval/eval.py --dry-run          # valide le jeu de cas
 uv run python eval/eval.py --run --niveaux 0 1 --no-cache
+uv run python eval/eval.py --run --niveaux 2 3
 uv run python scripts/rescorer_results.py --source results/archive/<run>.csv
 ```
 
@@ -51,21 +52,34 @@ rejoue les réponses en cache et ne coûte rien.
 
 ## État d'avancement (7 décembre)
 
-Niveaux 0 et 1 opérationnels sur 40 cas (`eval/cases.jsonl`, v4), 604 passages.
+Les quatre niveaux sont opérationnels sur 40 cas (`eval/cases.jsonl`, v7), 604 passages.
+`results/results.csv` contient **160 lignes** (4 niveaux × 40 cas), recalculées par `eval.py`.
 
-| Mesure | N0 | N1 |
-| --- | ---: | ---: |
-| Succès global | 11/40 | **25/40** |
-| Exactitude (20 cas documents) | 0,15 | **1,00** |
-| Recall@5 | 0,00 | **0,93** |
-| Abstention (5 cas) | 5/5 | **5/5** |
-| Clarification (5 cas ambigus) | 3/5 | 0/5 |
-| Multi-étapes (10 cas) | 0/10 | **0/10** |
-| Coût liste | 0,0044 $ | 0,0106 $ |
+| Mesure | N0 | N1 | N2 | N3 |
+| --- | ---: | ---: | ---: | ---: |
+| Succès global | 12/40 | 26/40 | **40/40** | **40/40** |
+| Exactitude (20 documents) | 0,15 | **1,00** | **1,00** | **1,00** |
+| Recall@5 | 0,00 | **0,93** | 0,72 | 0,72 |
+| Abstention (5 cas) | 5/5 | 5/5 | **5/5** | **5/5** |
+| Clarification (5 cas) | 4/5 | 1/5 | **5/5** | **5/5** |
+| Multi-étapes (10 cas) | 0/10 | 0/10 | **10/10** | **10/10** |
+| Lettres corrigées | — | — | 0 | **2** |
+| Coût liste | 0,0041 $ | 0,0100 $ | 0,0275 $ | 0,0243 $ |
 
-Détail et analyse d'erreurs : `results/premiers_resultats.md`.
-Le RAG gagne sur les faits mais perd la clarification : c'est ce que le niveau 2
-(agent) doit corriger.
+Le RAG gagne les faits, l'agent gagne l'action, le critique gagne la fidélité.
+N2 coûte **2,75×** N1 pour +14 cas ; N3 corrige deux lettres mais ne change pas le
+succès automatique. Le jeu est **saturé** à 40/40 en N2/N3 : il a été conçu avant
+l'agent. La prochaine mesure est `pass^3` et des cas plus durs.
+
+Détail, erreurs et limites : `results/premiers_resultats.md`.
+
+### Outils de l'agent (N2/N3)
+
+`rechercher_offres`, `rechercher_corpus`, `consulter_offre`, `scorer_matching`,
+`rediger_lettre`, `verifier_lettre`, `adapter_cv`, `lire_suivi`,
+`mettre_a_jour_suivi`. La boucle est écrite à la main (`src/agent/loop.py`), sans
+LangChain ni LangGraph. `mettre_a_jour_suivi` est **irréversible** : la boucle demande
+confirmation avant d'écrire, et le niveau 3 vérifie puis corrige les lettres.
 
 > ⚠️ **iCloud** : le dossier est sur le Bureau, donc synchronisé. iCloud a déjà
 > renommé puis évincé des index (`embeddings 2.npy`, fichier `.icloud`). Les index
@@ -86,20 +100,23 @@ data/suivi/               Excel de démonstration (dates gelées, cas M09)
 data/index/               embeddings (surchargeable par JOBPILOT_INDEX_DIR)
 src/llm/                  adaptateur OpenCode Go, cache disque, journal des coûts
 src/rag/                  tokenisation, BM25, RRF, index dense, retriever hybride
-src/levels/               N0 (LLM seul) et N1 (RAG)
+src/matching.py           extraction des compétences du CV, scoring déterministe
+src/agent/                boucle maison + outils (recherche, scoring, lettres, CV, Excel)
+src/levels/               N0 (LLM seul), N1 (RAG), N2 (agent), N3 (critique)
 src/sources/              Jooble (implémenté), Adzuna (stub)
 src/schemas.py            contrats partagés du trinôme
 eval/cases.jsonl          jeu de test gelé avant le niveau 1
 eval/eval.py              recalcule chaque chiffre du rapport
-results/results.csv       une ligne par essai
-results/premiers_resultats.md  tableau N0 vs N1 et analyse d'erreurs
+results/results.csv       160 lignes : 4 niveaux × 40 cas
+results/premiers_resultats.md  tableau 4 niveaux et analyse d'erreurs
+out/                      lettres, CV adaptés, rapports ATS et suivi générés
 fiche_theme.md            fiche de thème (6 décembre)
 ```
 
 ## Politique de tokens
 
-- Le classement des ~250 offres est **déterministe et gratuit**.
-- Seul le **top 15** déclenche des appels LLM (`llm.top_k_llm`).
+- Le classement des **268 offres** est **déterministe et gratuit** (BM25 + embeddings + score métier).
+- L'agent ne passe au LLM que les offres qu'il décide de traiter ; le produit limite la campagne au top 15 (`llm.top_k_llm`).
 - Cache disque : un prompt identique n'est jamais repayé.
 - Chaque appel est journalisé dans `logs/llm_calls.jsonl` (tokens, coût liste, part
   d'allowance Go, latence, cache).
@@ -122,4 +139,4 @@ fiche_theme.md            fiche de thème (6 décembre)
 
 - **6 décembre 2026** : fiche de thème (1 page).
 - **20 décembre 2026, 23 h 59** : dépôt Git, rapport 4 pages, vidéo 3-5 min.
-- Objectif interne : niveaux 0 et 1 opérationnels avant le 11 décembre.
+- Objectif interne : niveaux 0 à 3 opérationnels (fait le 7 décembre) ; `pass^3` et cas plus durs à mesurer avant le 20 décembre.

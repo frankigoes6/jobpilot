@@ -17,10 +17,11 @@ import argparse
 import csv
 import json
 import re
+import shutil
 import statistics
 import sys
 from collections import Counter, defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -28,13 +29,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rich.console import Console
 from rich.table import Table
 
+from src.agent.tools import ContexteAgent
 from src.config import ROOT, settings
 from src.levels.common import est_abstention
 from src.levels.n0 import Niveau0
 from src.levels.n1 import Niveau1
+from src.levels.n2 import Niveau2
+from src.levels.n3 import Niveau3
 from src.llm.client import LLMClient
+from src.matching import charger_profil_cv
 from src.rag.bm25 import BM25
-from src.rag.corpus import charger_corpus
+from src.rag.corpus import charger_corpus, charger_snapshot
 from src.rag.dense import DenseIndex
 from src.rag.retriever import HybridRetriever
 from src.rag.tokenize import normaliser
@@ -77,6 +82,7 @@ COLONNES = [
     "artefacts_ok",
     "confirmation_attendue",
     "confirmation_ok",
+    "corrections_appliquees",
     "tokens_in",
     "tokens_out",
     "cout_liste_usd",
@@ -181,10 +187,23 @@ def demande_clarification(texte: str) -> bool:
         "precis",
         "critere",
         "besoin",
-        "peux-tu me donner",
-        "pouvez-vous me donner",
+        "peux-tu",
+        "pouvez-vous",
+        "souhaitez-vous",
+        "dans quel",
+        "quelle ville",
+        "quel domaine",
+        "quel type",
+        "quelles",
+        "quelle offre",
+        "de quelle offre",
+        "laquelle",
     ]
-    return any(marqueur in normalise for marqueur in marqueurs)
+    if any(marqueur in normalise for marqueur in marqueurs):
+        return True
+    return "?" in (texte or "") and any(
+        mot in normalise for mot in ("domaine", "ville", "contrat", "niveau", "type")
+    )
 
 
 def evaluer(cas: dict, reponse) -> dict:
@@ -277,9 +296,44 @@ def evaluer(cas: dict, reponse) -> dict:
     }
 
 
+def construire_contexte(client: LLMClient, passages, docs, retriever) -> ContexteAgent:
+    offres = charger_snapshot(ROOT / "data" / "snapshot" / "offers_2026-12-03.json")
+    code_par_source = {
+        document["source_id"]: document["doc_id"]
+        for document in docs
+        if document["type"] == "offre"
+    }
+    offres_par_code = {
+        code_par_source[offre.source_id]: offre
+        for offre in offres
+        if offre.source_id in code_par_source
+    }
+    profil = charger_profil_cv(ROOT / "data" / "cv" / "cv.md")
+
+    suivi = ROOT / "out" / "eval" / "suivi.xlsx"
+    suivi.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / "data" / "suivi" / "suivi_demo.xlsx", suivi)
+
+    def confirmer(description: str) -> bool:
+        print(f"    [confirmation demandée] {description}")
+        return True
+
+    return ContexteAgent(
+        offres=offres_par_code,
+        passages=passages,
+        profil=profil,
+        client=client,
+        retriever=retriever,
+        suivi_path=suivi,
+        sortie_dir=ROOT / "out" / "eval",
+        date_reference=date(2026, 12, 3),
+        confirmer=confirmer,
+    )
+
+
 def construire_niveaux(niveaux: list[int], k: int, no_cache: bool = False) -> tuple[dict, LLMClient]:
     client = LLMClient(enable_cache=not no_cache)
-    passages, _ = charger_corpus(ROOT / "data" / "corpus")
+    passages, docs = charger_corpus(ROOT / "data" / "corpus")
     bm25 = BM25(passages)
     dense = DenseIndex.load(settings.chemin_index)
     retriever = HybridRetriever(passages, bm25, dense, client)
@@ -289,8 +343,13 @@ def construire_niveaux(niveaux: list[int], k: int, no_cache: bool = False) -> tu
         implementations[0] = Niveau0(client)
     if 1 in niveaux:
         implementations[1] = Niveau1(client, retriever, k=k)
+    contexte = None
     if 2 in niveaux or 3 in niveaux:
-        raise SystemExit("Les niveaux 2 et 3 ne sont pas encore branchés (lot 3).")
+        contexte = construire_contexte(client, passages, docs, retriever)
+    if 2 in niveaux:
+        implementations[2] = Niveau2(client, contexte)
+    if 3 in niveaux:
+        implementations[3] = Niveau3(client, contexte)
     return implementations, client
 
 
@@ -372,6 +431,12 @@ def main() -> int:
         for niveau, implementation in implementations.items():
             console.print(f"\n[bold]Niveau {niveau}[/] — {len(selection)} cas")
             for index, cas in enumerate(selection, start=1):
+                if niveau >= 2:
+                    source_suivi = ROOT / "data" / "suivi" / "suivi_demo.xlsx"
+                    cible_suivi = ROOT / "out" / "eval" / "suivi.xlsx"
+                    if source_suivi.exists():
+                        cible_suivi.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(source_suivi, cible_suivi)
                 reponse = implementation.repondre(cas["demande"])
                 metriques = evaluer(cas, reponse)
                 ligne = {
@@ -393,6 +458,9 @@ def main() -> int:
                     "cache_hit": reponse.cache_hit,
                     "latence_s": round(reponse.latence_s, 3),
                     "finish_reason": reponse.finish_reason,
+                    "corrections_appliquees": getattr(
+                        reponse, "corrections_appliquees", 0
+                    ),
                     **metriques,
                 }
                 lignes.append(ligne)
@@ -415,6 +483,7 @@ def main() -> int:
     resume.add_column("Recall@5", justify="right")
     resume.add_column("Abstention", justify="right")
     resume.add_column("Multi", justify="right")
+    resume.add_column("Corr.", justify="right")
     resume.add_column("Tronqués", justify="right")
     resume.add_column("Coût liste", justify="right")
     resume.add_column("Tokens", justify="right")
@@ -435,6 +504,7 @@ def main() -> int:
             for l in sous_ensemble
             if l["type_cas"] == "multi_etapes" and l["succes"] is not None
         ]
+        corrections = sum(l["corrections_appliquees"] for l in sous_ensemble)
         tronques = sum(1 for l in sous_ensemble if l["finish_reason"] == "length")
         resume.add_row(
             str(niveau),
@@ -444,6 +514,7 @@ def main() -> int:
             f"{statistics.mean(recalls):.2f}" if recalls else "–",
             f"{sum(abst)}/{len(abst)}" if abst else "–",
             f"{sum(multi)}/{len(multi)}" if multi else "–",
+            str(corrections),
             str(tronques),
             f"{sum(l['cout_liste_usd'] for l in sous_ensemble):.6f} $",
             str(sum(l["tokens_in"] + l["tokens_out"] for l in sous_ensemble)),

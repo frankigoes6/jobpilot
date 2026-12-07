@@ -116,6 +116,7 @@ class ReponseRAG(BaseModel):
     outils_appeles: list[str] = Field(default_factory=list)
     artefacts: list[str] = Field(default_factory=list)
     confirmation_demandee: bool = False
+    corrections_appliquees: int = 0
 
 
 class MatchResult(BaseModel):
