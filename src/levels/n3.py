@@ -15,8 +15,17 @@ class Niveau3:
         self.ctx = ctx
         self.n2 = Niveau2(client, ctx)
 
-    def repondre(self, demande: str) -> ReponseRAG:
-        base = self.n2.repondre(demande)
+    def repondre(
+        self,
+        demande: str,
+        *,
+        historique: list[dict[str, str]] | None = None,
+        resume: str = "",
+    ) -> ReponseRAG:
+        if historique is not None or resume:
+            base = self.n2.repondre(demande, historique=historique, resume=resume)
+        else:
+            base = self.n2.repondre(demande)
         base.niveau = 3
 
         trace = getattr(self.n2.agent, "last_trace", None)

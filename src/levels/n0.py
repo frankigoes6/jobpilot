@@ -3,6 +3,7 @@ from __future__ import annotations
 from src.config import settings as default_settings
 from src.levels.common import SYSTEM_PROMPT
 from src.llm.client import LLMClient
+from src.memoire import construire_messages
 from src.schemas import ReponseRAG
 
 
@@ -13,12 +14,15 @@ class Niveau0:
         self.client = client
         self.max_tokens = max_tokens or default_settings.max_tokens_answer
 
-    def repondre(self, question: str) -> ReponseRAG:
+    def repondre(
+        self,
+        question: str,
+        *,
+        historique: list[dict[str, str]] | None = None,
+        resume: str = "",
+    ) -> ReponseRAG:
         resultat = self.client.chat(
-            [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": question},
-            ],
+            construire_messages(SYSTEM_PROMPT, question, historique, resume),
             max_tokens=self.max_tokens,
             tags={"niveau": 0},
         )

@@ -8,6 +8,7 @@ from src.levels.common import (
     prompt_n1,
 )
 from src.llm.client import LLMClient
+from src.memoire import construire_messages
 from src.rag.retriever import HybridRetriever
 from src.schemas import Citation, ReponseRAG
 
@@ -27,13 +28,18 @@ class Niveau1:
         self.k = k
         self.max_tokens = max_tokens or default_settings.max_tokens_answer
 
-    def repondre(self, question: str) -> ReponseRAG:
+    def repondre(
+        self,
+        question: str,
+        *,
+        historique: list[dict[str, str]] | None = None,
+        resume: str = "",
+    ) -> ReponseRAG:
         resultats = self.retriever.search(question, k=self.k)
         resultat = self.client.chat(
-            [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": prompt_n1(question, resultats)},
-            ],
+            construire_messages(
+                SYSTEM_PROMPT, prompt_n1(question, resultats), historique, resume
+            ),
             max_tokens=self.max_tokens,
             tags={"niveau": 1},
         )

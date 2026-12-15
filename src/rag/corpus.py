@@ -158,21 +158,12 @@ def construire_passages(
 
     # CV
     if cv_path.exists():
-        titre, sections = sections_markdown(cv_path.read_text(encoding="utf-8"))
+        from src.cv import passages_cv
+
+        texte_cv = cv_path.read_text(encoding="utf-8")
+        titre, _ = sections_markdown(texte_cv)
         docs.append({"doc_id": "CV", "type": "cv", "titre": titre or "CV"})
-        for numero, (section, contenu) in enumerate(sections, start=1):
-            texte = f"CV — {section}. {contenu}"
-            passages.append(
-                PassageDoc(
-                    id=f"CV§{numero}",
-                    doc_id="CV",
-                    doc_type="cv",
-                    section=section,
-                    numero=numero,
-                    texte=texte,
-                    tokens_estimes=max(1, len(texte) // 4),
-                )
-            )
+        passages.extend(passages_cv(texte_cv))
 
     return passages, docs
 

@@ -13,9 +13,11 @@ from openpyxl import Workbook, load_workbook
 
 from src.citations import extraire_citations
 from src.config import ROOT, settings
+from src.cv import normaliser_cv_markdown, passages_cv
 from src.matching import (
     PoidsMatching,
     charger_poids,
+    charger_profil_texte,
     extraire_competences,
     score_lieu,
     scorer_offre,
@@ -63,11 +65,19 @@ class ContexteAgent:
     date_reference: date | None = None
     confirmer: Callable[[str], bool] | None = None
     poids: PoidsMatching = field(default_factory=charger_poids)
+    cv_markdown: str | None = None
+    cv_source: str = ""
     _codes: list[str] = field(default_factory=list, repr=False)
     _bm25: BM25 | None = field(default=None, repr=False)
     _cache_outils: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
 
     def __post_init__(self) -> None:
+        if self.cv_markdown is not None:
+            self.cv_markdown = normaliser_cv_markdown(self.cv_markdown)
+            self.passages = [
+                p for p in self.passages if p.doc_type != "cv"
+            ] + passages_cv(self.cv_markdown)
+            self.profil = charger_profil_texte(self.cv_markdown)
         self._codes = sorted(self.offres)
         documents = []
         for code in self._codes:
@@ -536,10 +546,10 @@ Réponds : {{"verdict": "ok" ou "corriger", "problemes": ["..."]}}"""
     return sortie
 
 
-def _sections_brutes(chemin: Path) -> dict[str, list[str]]:
+def _sections_texte(texte: str) -> dict[str, list[str]]:
     sections: dict[str, list[str]] = {}
     courant = "presentation"
-    for ligne in chemin.read_text(encoding="utf-8").splitlines():
+    for ligne in texte.splitlines():
         if ligne.startswith("## "):
             courant = ligne[3:].strip()
             sections[courant] = []
@@ -558,7 +568,13 @@ def adapter_cv(ctx: ContexteAgent, offre_id: str) -> dict[str, Any]:
     if cle in ctx._cache_outils:
         return ctx._cache_outils[cle]
     offre = ctx.offres[code]
-    sections = _sections_brutes(ROOT / "data" / "cv" / "cv.md")
+    if ctx.cv_markdown is not None:
+        texte_cv = ctx.cv_markdown
+        source_cv = ctx.cv_source or "CV importé"
+    else:
+        texte_cv = (ROOT / "data" / "cv" / "cv.md").read_text(encoding="utf-8")
+        source_cv = ctx.cv_source or "`data/cv/cv.md`"
+    sections = _sections_texte(texte_cv)
     competences_offre = extraire_competences(f"{offre.titre} {offre.description}")
     competences_cv = set(ctx.profil.competences)
     presentes = sorted(competences_offre & competences_cv)
@@ -574,7 +590,7 @@ def adapter_cv(ctx: ContexteAgent, offre_id: str) -> dict[str, Any]:
         )
 
     document = Document()
-    document.add_heading("Mathis Bretonne — CV adapté", level=0)
+    document.add_heading(f"{ctx.profil.nom or 'Candidat'} — CV adapté", level=0)
     contact = sections.get("Contacts", [])
     if contact:
         document.add_paragraph(" — ".join(contact[:2]))
@@ -610,7 +626,7 @@ def adapter_cv(ctx: ContexteAgent, offre_id: str) -> dict[str, Any]:
 ## Modifications
 - Réordonnancement des compétences pour placer celles de l'offre en premier.
 - Aucun ajout de compétence, d'expérience ou de diplôme.
-- Le texte provient uniquement de `data/cv/cv.md`.
+- Le texte provient uniquement du CV utilisé pour la conversation ({source_cv}).
 """,
         encoding="utf-8",
     )

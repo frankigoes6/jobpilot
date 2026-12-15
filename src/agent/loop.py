@@ -11,6 +11,7 @@ from src.agent.tools import (
     executer,
 )
 from src.citations import extraire_citations
+from src.memoire import construire_messages
 from src.rag.tokenize import normaliser
 from src.schemas import Citation, ReponseRAG
 
@@ -73,11 +74,16 @@ class AgentN2:
             return False
         return bool(self.ctx.confirmer(description))
 
-    def repondre(self, demande: str) -> ReponseRAG:
-        messages: list[dict[str, Any]] = [
-            {"role": "system", "content": SYSTEME_AGENT},
-            {"role": "user", "content": demande},
-        ]
+    def repondre(
+        self,
+        demande: str,
+        *,
+        historique: list[dict[str, str]] | None = None,
+        resume: str = "",
+    ) -> ReponseRAG:
+        messages: list[dict[str, Any]] = construire_messages(
+            SYSTEME_AGENT, demande, historique, resume
+        )
         trace = Trace()
         tokens_in = tokens_out = 0
         cout = allowance = latence = 0.0

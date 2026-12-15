@@ -106,8 +106,7 @@ def extraire_competences(texte: str) -> set[str]:
 # ---------------------------------------------------------------------------
 
 
-def charger_profil_cv(chemin: Path) -> CVProfil:
-    texte = chemin.read_text(encoding="utf-8")
+def charger_profil_texte(texte: str) -> CVProfil:
     _, sections = sections_markdown(texte)
     par_section = {nom: contenu for nom, contenu in sections}
 
@@ -126,6 +125,16 @@ def charger_profil_cv(chemin: Path) -> CVProfil:
             nom = bloc[0].title()
         if len(bloc) > 1:
             titre = bloc[1]
+    else:
+        contenu = [
+            ligne.strip()
+            for ligne in texte.splitlines()
+            if ligne.strip() and not ligne.lstrip().startswith("#")
+        ]
+        if contenu:
+            nom = contenu[0].title()
+        if len(contenu) > 1:
+            titre = contenu[1]
 
     email = re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", texte)
     telephone = re.search(r"\+\d[\d\s().-]{7,}\d", texte)
@@ -136,19 +145,27 @@ def charger_profil_cv(chemin: Path) -> CVProfil:
     )
     ville = occurrences[-1] if occurrences else None
 
+    def section_ou_vide(nom_section: str) -> list[str]:
+        contenu_section = par_section.get(nom_section, "")
+        return [contenu_section] if contenu_section else []
+
     return CVProfil(
         nom=nom,
         email=email.group(0) if email else "",
         telephone=telephone.group(0) if telephone else "",
         ville=f"{ville[0]} ({ville[1]})" if ville else "",
         titre=titre,
-        formations=[par_section.get("Formation en cours", "")],
-        experiences=[par_section.get("Expériences professionnelles", "")],
+        formations=section_ou_vide("Formation en cours"),
+        experiences=section_ou_vide("Expériences professionnelles"),
         competences=sorted(extraire_competences(texte)),
-        langues=[par_section.get("Langues", "")],
-        interets=[par_section.get("Centres d'intérêt", "")],
+        langues=section_ou_vide("Langues"),
+        interets=section_ou_vide("Centres d'intérêt"),
         texte_brut=texte,
     )
+
+
+def charger_profil_cv(chemin: Path) -> CVProfil:
+    return charger_profil_texte(chemin.read_text(encoding="utf-8"))
 
 
 # ---------------------------------------------------------------------------

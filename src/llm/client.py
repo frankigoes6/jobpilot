@@ -4,11 +4,11 @@ import json
 import random
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 import httpx
 
@@ -50,6 +50,17 @@ class LLMResult:
     @property
     def usage(self) -> dict[str, Any]:
         return self.raw.get("usage", {}) or {}
+
+
+@dataclass
+class EvenementFlux:
+    type: Literal["texte", "raisonnement", "fin"]
+    texte: str = ""
+    resultat: LLMResult | None = None
+
+
+class _FluxInutilisable(Exception):
+    """Le serveur n'a pas renvoyé de flux SSE exploitable : repli non-stream."""
 
 
 class LLMClient:
@@ -155,6 +166,182 @@ class LLMClient:
             self.cache.set(cache_key, raw)
         self._log(result, cache_key, tags, cache_hit=False)
         return result
+
+    def chat_stream(
+        self,
+        messages: str | Sequence[dict[str, Any]],
+        *,
+        model: str | None = None,
+        temperature: float | None = None,
+        max_tokens: int = 600,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
+        reasoning_effort: str | None = None,
+        tags: dict[str, Any] | None = None,
+    ) -> Iterator[EvenementFlux]:
+        if isinstance(messages, str):
+            messages = [{"role": "user", "content": messages}]
+
+        model = model or self.s.opencode_model
+        temperature = self.s.llm_temperature if temperature is None else temperature
+        effort = (
+            self.s.opencode_reasoning_effort if reasoning_effort is None else reasoning_effort
+        )
+
+        payload: dict[str, Any] = {
+            "model": model,
+            "messages": list(messages),
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+        }
+        if effort:
+            payload["reasoning_effort"] = effort
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = tool_choice or "auto"
+
+        cache_key = DiskCache.make_key(payload)
+        emitted = False
+        for attempt in range(4):
+            started = time.perf_counter()
+            try:
+                for event in self._iter_sse(payload, model, cache_key, tags, started):
+                    emitted = True
+                    yield event
+                return
+            except _FluxInutilisable:
+                break
+            except (httpx.TransportError, httpx.HTTPStatusError) as exc:
+                if emitted:
+                    raise RuntimeError(
+                        f"Flux SSE interrompu après émission de tokens : {exc}"
+                    ) from exc
+                retry_after = None
+                if isinstance(exc, httpx.HTTPStatusError):
+                    retry_after = exc.response.headers.get("retry-after")
+                    if exc.response.status_code not in (429, 500, 502, 503, 504):
+                        break
+                if attempt == 3:
+                    break
+                delay = float(retry_after) if retry_after else (2**attempt) + random.random()
+                time.sleep(min(delay, 20.0))
+
+        result = self.chat(
+            messages,
+            model=model,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            tools=tools,
+            tool_choice=tool_choice,
+            reasoning_effort=effort,
+            use_cache=False,
+            tags=tags,
+        )
+        if result.text:
+            yield EvenementFlux(type="texte", texte=result.text)
+        yield EvenementFlux(type="fin", resultat=result)
+
+    def _iter_sse(
+        self,
+        payload: dict[str, Any],
+        model: str,
+        cache_key: str,
+        tags: dict[str, Any] | None,
+        started: float,
+    ) -> Iterator[EvenementFlux]:
+        text_parts: list[str] = []
+        tool_calls: dict[int, dict[str, Any]] = {}
+        usage: dict[str, Any] = {}
+        finish_reason: str | None = None
+        lignes_data = 0
+        emis = False
+        with self._client.stream("POST", "/chat/completions", json=payload) as response:
+            if response.status_code >= 400:
+                response.raise_for_status()
+            for line in response.iter_lines():
+                if not line.startswith("data:"):
+                    continue
+                data = line[len("data:") :].strip()
+                if not data:
+                    continue
+                if data == "[DONE]":
+                    break
+                lignes_data += 1
+                try:
+                    chunk = json.loads(data)
+                except json.JSONDecodeError as exc:
+                    if not emis:
+                        raise _FluxInutilisable(f"chunk SSE invalide : {data[:80]}") from exc
+                    continue
+                if not isinstance(chunk, dict):
+                    continue
+                if chunk.get("error"):
+                    if emis:
+                        raise RuntimeError(f"Erreur du flux SSE : {chunk['error']}")
+                    raise _FluxInutilisable(f"Erreur du flux SSE : {chunk['error']}")
+                if chunk.get("usage"):
+                    usage = chunk["usage"]
+                choices = chunk.get("choices") or []
+                if not choices:
+                    continue
+                choice = choices[0] or {}
+                if choice.get("finish_reason"):
+                    finish_reason = choice["finish_reason"]
+                delta = choice.get("delta") or {}
+                content = delta.get("content")
+                if isinstance(content, list):
+                    content = "".join(
+                        part.get("text", "") for part in content if isinstance(part, dict)
+                    )
+                if content:
+                    emis = True
+                    text_parts.append(content)
+                    yield EvenementFlux(type="texte", texte=content)
+                for cle in ("reasoning_content", "reasoning"):
+                    raisonnement = delta.get(cle)
+                    if isinstance(raisonnement, str) and raisonnement:
+                        emis = True
+                        yield EvenementFlux(type="raisonnement", texte=raisonnement)
+                for tc in delta.get("tool_calls") or []:
+                    if not isinstance(tc, dict):
+                        continue
+                    emis = True
+                    index = int(tc.get("index") or 0)
+                    entry = tool_calls.setdefault(
+                        index,
+                        {
+                            "id": "",
+                            "type": "function",
+                            "function": {"name": "", "arguments": ""},
+                        },
+                    )
+                    if tc.get("type"):
+                        entry["type"] = tc["type"]
+                    if tc.get("id"):
+                        entry["id"] += tc["id"]
+                    function = tc.get("function") or {}
+                    if function.get("name"):
+                        entry["function"]["name"] += function["name"]
+                    if function.get("arguments"):
+                        entry["function"]["arguments"] += function["arguments"]
+        if lignes_data == 0:
+            raise _FluxInutilisable("Aucun événement SSE reçu")
+
+        appels = [tool_calls[i] for i in sorted(tool_calls)]
+        message: dict[str, Any] = {"role": "assistant", "content": "".join(text_parts)}
+        if appels:
+            message["tool_calls"] = appels
+        raw = {
+            "choices": [{"message": message, "finish_reason": finish_reason}],
+            "usage": usage,
+        }
+        result = self._result_from_raw(
+            raw, model, cached=False, latency=time.perf_counter() - started
+        )
+        self._log(result, cache_key, tags, cache_hit=False)
+        yield EvenementFlux(type="fin", resultat=result)
 
     def _result_from_raw(
         self, raw: dict[str, Any], model: str, *, cached: bool, latency: float

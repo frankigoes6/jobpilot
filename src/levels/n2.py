@@ -21,8 +21,14 @@ class Niveau2:
             ctx.client = client
         self.agent = AgentN2(client, ctx, max_steps=max_steps, max_tokens=max_tokens)
 
-    def repondre(self, demande: str) -> ReponseRAG:
-        return self.agent.repondre(demande)
+    def repondre(
+        self,
+        demande: str,
+        *,
+        historique: list[dict[str, str]] | None = None,
+        resume: str = "",
+    ) -> ReponseRAG:
+        return self.agent.repondre(demande, historique=historique, resume=resume)
 
     def reinitialiser(self) -> None:
         """État vierge entre deux tentatives de pass^k (cache d'outils, trace)."""
