@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.agent.loop import AgentN2
+from src.agent.loop import AgentN2, Trace
 from src.agent.tools import ContexteAgent
 from src.schemas import ReponseRAG
 
@@ -23,3 +23,8 @@ class Niveau2:
 
     def repondre(self, demande: str) -> ReponseRAG:
         return self.agent.repondre(demande)
+
+    def reinitialiser(self) -> None:
+        """État vierge entre deux tentatives de pass^k (cache d'outils, trace)."""
+        self.agent.ctx._cache_outils.clear()
+        self.agent.last_trace = Trace()

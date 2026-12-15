@@ -1,0 +1,5 @@
+offre_id,entreprise,poste,ville,contrat,score,chemin_lettre,citations,citations_inconnues,citations_hors_offre,competences_lettre,competences_non_sources,verdict_auto,problemes_auto,lecteur_1,fidelite_1,commentaire_1,lecteur_2,fidelite_2,commentaire_2,accord,fidelite_retenue
+O015,ISCOD,Alternance Data Analyst - Paris (F/H),Paris,Stage,0.775,out/eval/lettres/O015_lettre.md,CV§2;CV§3;O015§1;O015§2;CV§8;CV§5;CV§4;CV§7,,,python;sql,,ok,,,,,,,,,
+O145,IEF2I Education,Data Analyst Junior (H/F) - Alternance,Paris,,0.775,out/eval/lettres/O145_lettre.md,CV§2;O145§2;CV§3;CV§5;CV§8;CV§7;O145§1,,,bootstrap;c;css;html;java;javascript;jquery;php;python;sql;statistiques,,ok,,,,,,,,,
+O001,Aosis consulting,Data Engineer Databricks (F/H),Paris,Temps plein,0.775,out/eval/lettres/O001_lettre.md,CV§2;O001§1;O001§2;CV§8;CV§5;CV§3;CV§7,,,python;sql;statistiques,,ok,,,,,,,,,
+O039,Deloitte,Consultant junior Data Analyst - Spécialiste data quality et data Gouvernance (F/H),Paris,,0.775,out/smoke10/lettres/O039_lettre.md,CV§2;O039§1;O039§2;CV§8;CV§3;CV§5;CV§7;CV§4,,,python;sql;statistiques,,ok,,,,,,,,,

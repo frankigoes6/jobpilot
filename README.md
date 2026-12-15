@@ -13,6 +13,10 @@ Projet **« IA générative · DATA&IA App »**, parcours **Texte** (LLM, RAG, a
 Le produit n'est que le prétexte : l'objet du projet est la **mesure**. Le même jeu de
 40 cas est passé aux quatre niveaux, et `eval/eval.py` recalcule tous les chiffres du rapport.
 
+> 📘 **Reprise du projet** : lire [`docs/PASSATION.md`](docs/PASSATION.md) — état exact,
+> blocages (clé Go, dépôt GitHub), commandes et checklist des tâches restantes.
+> Publication : [`docs/GITHUB.md`](docs/GITHUB.md).
+
 ## Les quatre niveaux
 
 | Niveau | Système | Ce qu'on mesure |
@@ -44,16 +48,22 @@ uv run python scripts/creer_suivi_demo.py     # Excel de suivi à dates gelées 
 uv run python eval/eval.py --dry-run          # valide le jeu de cas
 uv run python eval/eval.py --run --niveaux 0 1 --no-cache
 uv run python eval/eval.py --run --niveaux 2 3
+uv run python eval/eval.py --run --niveaux 2 3 --essais 3 --sortie results/results_pass3.csv
+uv run python eval/eval.py --cases eval/cases_durs.jsonl --run --niveaux 2 3 --essais 3
+uv run python scripts/revue_lettres.py --generer --verifier
 uv run python scripts/rescorer_results.py --source results/archive/<run>.csv
 ```
 
-`--no-cache` force les appels API pour mesurer la latence réelle. Sans lui, un run
-rejoue les réponses en cache et ne coûte rien.
+`--essais 3` mesure le `pass^3` (un cas n'est réussi que si les 3 tentatives le sont) et
+force `--no-cache` : sans cela, les tentatives rejoueraient la même réponse cachée.
 
-## État d'avancement (7 décembre)
+## État d'avancement (15 décembre)
 
 Les quatre niveaux sont opérationnels sur 40 cas (`eval/cases.jsonl`, v7), 604 passages.
 `results/results.csv` contient **160 lignes** (4 niveaux × 40 cas), recalculées par `eval.py`.
+Le `pass^3` est implémenté (`--essais`) et testé, mais **pas encore mesuré en live** :
+la clé OpenCode Go a expiré (401). Un jeu durci de 9 cas (`eval/cases_durs.jsonl`) et un
+outil de revue des 20 lettres (`scripts/revue_lettres.py`) sont prêts.
 
 | Mesure | N0 | N1 | N2 | N3 |
 | --- | ---: | ---: | ---: | ---: |
@@ -69,7 +79,7 @@ Les quatre niveaux sont opérationnels sur 40 cas (`eval/cases.jsonl`, v7), 604 
 Le RAG gagne les faits, l'agent gagne l'action, le critique gagne la fidélité.
 N2 coûte **2,75×** N1 pour +14 cas ; N3 corrige deux lettres mais ne change pas le
 succès automatique. Le jeu est **saturé** à 40/40 en N2/N3 : il a été conçu avant
-l'agent. La prochaine mesure est `pass^3` et des cas plus durs.
+l'agent. La prochaine mesure est le `pass^3` et le jeu durci ; voir `docs/PASSATION.md`.
 
 Détail, erreurs et limites : `results/premiers_resultats.md`.
 

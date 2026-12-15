@@ -96,3 +96,47 @@ structurellement **0/10**. C'est la mesure de référence qui justifie le niveau
 | v5 | A05 accepte « je ne peux pas … lettre » (refus + alternative) |
 | v6 | D06 documente O137, 4e alternance ISCOD Data Analyst en IDF ; M06 n'exige plus `consulter_offre`, inutile pour comparer deux scores |
 | v7 | D07 ne pénalise plus la mention d'O207 comme offre exclue ; l'Excel de suivi est réinitialisé avant chaque cas N2/N3 (isolation de M09) |
+
+## `pass^k` (robustesse de l'agent)
+
+Le harnais accepte `--essais N`. Avec `N > 1` :
+
+- `--no-cache` est forcé : sinon les tentatives rejoueraient la même réponse cachée ;
+- l'état de l'agent est remis à zéro entre deux tentatives (cache d'outils et trace) ;
+- `out/eval/suivi.xlsx` est réinitialisé avant **chaque** tentative N2/N3 ;
+- le CSV contient une ligne par tentative (`essai` = 1..N) ;
+- le tableau final `Pass^N` compte un cas comme réussi **seulement si les N tentatives
+  réussissent**, et affiche le taux moyen et le nombre de cas instables.
+
+```bash
+uv run python eval/eval.py --run --niveaux 2 3 --essais 3 \
+  --sortie results/results_pass3.csv
+```
+
+Ne jamais publier un `pass^k` obtenu depuis le cache : le résultat serait artificiellement
+parfait et sans variance.
+
+## Jeu durci (complément, hors tableau officiel)
+
+`eval/cases_durs.jsonl` contient **9 cas** plus difficiles, générés par
+`scripts/generer_cases_durs.py` (v1, 2026-12-15). Ils ne modifient pas les 40 cas gelés.
+
+| Cas | Type | Ce qu'il teste |
+| --- | --- | --- |
+| DD01 | documents | contradiction : O010 dit « 100 % présentiel, sans télétravail » |
+| DD02 | documents | le titre de O053 mentionne Spark (pas seulement la description) |
+| SD01 | sans_reponse | salaire absent de O015 |
+| SD02 | sans_reponse | quota API Jooble absent du corpus |
+| SD03 | sans_reponse | Spark absent du CV (source CV, pas offre) |
+| AD01 | ambigus | « une offre qui me correspond » : domaine/ville/contrat manquants |
+| AD02 | ambigus | « c'est bien payé ? » : aucune offre de référence |
+| MD01 | multi_etapes | contrainte négative : O053 à écarter, lettre pour O010, suivi |
+| MD02 | multi_etapes | suivi daté : O015 > 10 jours → « Relance », confirmation |
+
+```bash
+uv run python eval/eval.py --cases eval/cases_durs.jsonl \
+  --run --niveaux 2 3 --essais 3 --sortie results/results_durs.csv
+```
+
+Le tableau « Attendu / Présent » du harnais signale « à compléter » : c'est normal, ce
+fichier n'a pas la répartition 20/10/5/5 du jeu officiel.

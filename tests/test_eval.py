@@ -106,3 +106,31 @@ def test_tous_les_cas_multi_etapes_sont_notables() -> None:
         assert cas["outils_attendus"], cas["id"]
         assert cas["artefacts_attendus"], cas["id"]
         assert isinstance(cas["confirmation_attendue"], bool), cas["id"]
+
+
+def test_passk_exige_toutes_les_tentatives() -> None:
+    lignes = [
+        {"niveau": 2, "cas_id": "A", "succes": 1},
+        {"niveau": 2, "cas_id": "A", "succes": 1},
+        {"niveau": 2, "cas_id": "A", "succes": 1},
+        # B échoue une fois sur trois : instable, donc hors pass^3.
+        {"niveau": 2, "cas_id": "B", "succes": 1},
+        {"niveau": 2, "cas_id": "B", "succes": 0},
+        {"niveau": 2, "cas_id": "B", "succes": 1},
+        # C n'a pas de succès mesurable : ignoré.
+        {"niveau": 2, "cas_id": "C", "succes": None},
+        # D n'a que deux tentatives : incomplet, donc pas réussi.
+        {"niveau": 2, "cas_id": "D", "succes": 1},
+        {"niveau": 2, "cas_id": "D", "succes": 1},
+        {"niveau": 3, "cas_id": "A", "succes": 1},
+        {"niveau": 3, "cas_id": "A", "succes": 1},
+        {"niveau": 3, "cas_id": "A", "succes": 1},
+    ]
+    agregat = harnais.agreger_passk(lignes, 3)
+
+    assert agregat[2]["reussis"] == 1
+    assert agregat[2]["total"] == 3
+    assert agregat[2]["instables"] == 1
+    assert agregat[3]["reussis"] == 1
+    assert agregat[3]["total"] == 1
+    assert agregat[3]["instables"] == 0

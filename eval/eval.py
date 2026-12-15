@@ -353,6 +353,31 @@ def construire_niveaux(niveaux: list[int], k: int, no_cache: bool = False) -> tu
     return implementations, client
 
 
+def agreger_passk(lignes: list[dict], essais: int) -> dict[int, dict]:
+    """Agrège les tentatives : un cas n'est réussi que si *toutes* le sont."""
+    resultat: dict[int, dict] = {}
+    for niveau in sorted({ligne["niveau"] for ligne in lignes}):
+        par_cas: dict[str, list[int]] = defaultdict(list)
+        for ligne in lignes:
+            if ligne["niveau"] == niveau and ligne["succes"] is not None:
+                par_cas[ligne["cas_id"]].append(ligne["succes"])
+        if not par_cas:
+            continue
+        resultat[niveau] = {
+            "reussis": sum(
+                1
+                for votes in par_cas.values()
+                if len(votes) == essais and all(vote == 1 for vote in votes)
+            ),
+            "total": len(par_cas),
+            "instables": sum(1 for votes in par_cas.values() if len(set(votes)) > 1),
+            "taux": statistics.mean(
+                vote for votes in par_cas.values() for vote in votes
+            ),
+        }
+    return resultat
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cases", type=Path, default=CASES)
@@ -365,7 +390,18 @@ def main() -> int:
     parser.add_argument(
         "--no-cache", action="store_true", help="force les appels API (latence réelle)"
     )
+    parser.add_argument(
+        "--essais",
+        type=int,
+        default=1,
+        help="nombre de tentatives par cas (pass^k) ; >1 force --no-cache",
+    )
     args = parser.parse_args()
+
+    if args.essais < 1:
+        parser.error("--essais doit être >= 1")
+    if args.essais > 1 and not args.no_cache:
+        args.no_cache = True
 
     console = Console()
     chemin = args.cases
@@ -429,45 +465,54 @@ def main() -> int:
 
     try:
         for niveau, implementation in implementations.items():
-            console.print(f"\n[bold]Niveau {niveau}[/] — {len(selection)} cas")
+            console.print(
+                f"\n[bold]Niveau {niveau}[/] — {len(selection)} cas × {args.essais} essai(s)"
+            )
             for index, cas in enumerate(selection, start=1):
-                if niveau >= 2:
-                    source_suivi = ROOT / "data" / "suivi" / "suivi_demo.xlsx"
-                    cible_suivi = ROOT / "out" / "eval" / "suivi.xlsx"
-                    if source_suivi.exists():
-                        cible_suivi.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copyfile(source_suivi, cible_suivi)
-                reponse = implementation.repondre(cas["demande"])
-                metriques = evaluer(cas, reponse)
-                ligne = {
-                    "run_id": client.run_id,
-                    "date": date_run,
-                    "niveau": niveau,
-                    "cas_id": cas["id"],
-                    "type_cas": cas["type"],
-                    "essai": 1,
-                    "modele": reponse.modele,
-                    "session_id": client.session_id,
-                    "reponse": reponse.reponse.replace("\n", " ")[:1000],
-                    "passages_attendus": ";".join(cas.get("passages_attendus", [])),
-                    "passages_obtenus": ";".join(reponse.passages),
-                    "tokens_in": reponse.tokens_in,
-                    "tokens_out": reponse.tokens_out,
-                    "cout_liste_usd": round(reponse.cout_usd, 8),
-                    "allowance_usd": round(reponse.allowance_usd, 8),
-                    "cache_hit": reponse.cache_hit,
-                    "latence_s": round(reponse.latence_s, 3),
-                    "finish_reason": reponse.finish_reason,
-                    "corrections_appliquees": getattr(
-                        reponse, "corrections_appliquees", 0
-                    ),
-                    **metriques,
-                }
-                lignes.append(ligne)
-                marque = "✓" if metriques["succes"] == 1 else "·"
-                if metriques["succes"] is None:
-                    marque = "–"
-                console.print(f"  [{index:02d}] {marque} {cas['id']} {reponse.latence_s:.1f}s")
+                for essai in range(1, args.essais + 1):
+                    if niveau >= 2:
+                        source_suivi = ROOT / "data" / "suivi" / "suivi_demo.xlsx"
+                        cible_suivi = ROOT / "out" / "eval" / "suivi.xlsx"
+                        if source_suivi.exists():
+                            cible_suivi.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copyfile(source_suivi, cible_suivi)
+                        if hasattr(implementation, "reinitialiser"):
+                            implementation.reinitialiser()
+                    reponse = implementation.repondre(cas["demande"])
+                    metriques = evaluer(cas, reponse)
+                    ligne = {
+                        "run_id": client.run_id,
+                        "date": date_run,
+                        "niveau": niveau,
+                        "cas_id": cas["id"],
+                        "type_cas": cas["type"],
+                        "essai": essai,
+                        "modele": reponse.modele,
+                        "session_id": client.session_id,
+                        "reponse": reponse.reponse.replace("\n", " ")[:1000],
+                        "passages_attendus": ";".join(cas.get("passages_attendus", [])),
+                        "passages_obtenus": ";".join(reponse.passages),
+                        "tokens_in": reponse.tokens_in,
+                        "tokens_out": reponse.tokens_out,
+                        "cout_liste_usd": round(reponse.cout_usd, 8),
+                        "allowance_usd": round(reponse.allowance_usd, 8),
+                        "cache_hit": reponse.cache_hit,
+                        "latence_s": round(reponse.latence_s, 3),
+                        "finish_reason": reponse.finish_reason,
+                        "corrections_appliquees": getattr(
+                            reponse, "corrections_appliquees", 0
+                        ),
+                        **metriques,
+                    }
+                    lignes.append(ligne)
+                    marque = "✓" if metriques["succes"] == 1 else "·"
+                    if metriques["succes"] is None:
+                        marque = "–"
+                    suffixe = f" e{essai}" if args.essais > 1 else ""
+                    console.print(
+                        f"  [{index:02d}] {marque} {cas['id']}{suffixe} "
+                        f"{reponse.latence_s:.1f}s"
+                    )
     finally:
         client.close()
 
@@ -520,6 +565,24 @@ def main() -> int:
             str(sum(l["tokens_in"] + l["tokens_out"] for l in sous_ensemble)),
         )
     console.print(resume)
+
+    if args.essais > 1:
+        table_pass = Table(
+            title=f"Pass^{args.essais} — toutes les tentatives doivent réussir"
+        )
+        table_pass.add_column("Niveau")
+        table_pass.add_column("Pass^k", justify="right")
+        table_pass.add_column("Taux moyen", justify="right")
+        table_pass.add_column("Cas instables", justify="right")
+        for niveau, agregat in agreger_passk(lignes, args.essais).items():
+            table_pass.add_row(
+                str(niveau),
+                f"{agregat['reussis']}/{agregat['total']}",
+                f"{agregat['taux']:.2f}",
+                str(agregat["instables"]),
+            )
+        console.print(table_pass)
+
     console.print(f"✅ {len(lignes)} lignes ajoutées à {args.sortie}")
     return 0
 

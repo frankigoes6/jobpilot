@@ -47,3 +47,6 @@ class Niveau3:
 
         base.corrections_appliquees = corrections
         return base
+
+    def reinitialiser(self) -> None:
+        self.n2.reinitialiser()
