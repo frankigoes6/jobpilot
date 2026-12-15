@@ -1,22 +1,20 @@
 # Publication sur GitHub
 
-**État au 15/12/2026** : le dépôt local est propre et commité ; il n'a **pas encore de
-remote**. `gh` n'est pas installé, aucun token n'est stocké sur la machine. En revanche,
-la clé SSH est authentifiée :
+**État au 15/12/2026** : le dépôt est **publié** sur
+<https://github.com/frankigoes6/jobpilot> (public, branche `main`, 93 fichiers).
+`origin` pointe sur `git@github.com:frankigoes6/jobpilot.git` et `main` suit `origin/main`.
+Pour republier après un nouveau commit : `git push origin main`.
 
-```text
-$ ssh -T git@github.com
-Hi frankigoes6! You've successfully authenticated, but GitHub does not provide shell access.
-```
-
-Il manque donc uniquement la **création du dépôt** (GitHub ne la fait pas via SSH).
+Les sections ci-dessous gardent la procédure de création, utile si le dépôt devait
+être recréé un jour (`gh` n'est pas installé sur la machine, la clé SSH est authentifiée
+pour `frankigoes6`).
 
 ---
 
 ## Option A — interface web (la plus simple)
 
 1. Ouvrir <https://github.com/new>.
-2. Nom : `jobpilot` · Visibilité : **Private**.
+2. Nom : `jobpilot` · Visibilité : **Private** (ou Public selon le choix du porteur).
 3. **Ne rien initialiser** (pas de README, pas de `.gitignore`, pas de licence).
 4. Cliquer sur **Create repository**.
 5. Dans le terminal :

@@ -121,23 +121,28 @@ PY
 > La clé a été collée dans un historique de chat. La régénérer avant tout partage
 > d'historique ou rendu public.
 
-### 3.2 Dépôt GitHub non créé — **bloquant pour le rendu**
+### 3.2 Dépôt GitHub — **publié (public)**
 
-- `git remote -v` est vide ; `gh` n'est pas installé ; aucun token dans
-  `~/.git-credentials` ni dans le trousseau.
-- **Mais** `ssh -T git@github.com` répond : `Hi frankigoes6! You've successfully
-  authenticated`. L'identité GitHub est donc `frankigoes6`.
-- Un dépôt **privé** doit être créé (nom suggéré : `jobpilot`), puis :
+- Dépôt : <https://github.com/frankigoes6/jobpilot> — visibilité **publique**
+  (choix explicite du porteur du projet), branche par défaut `main`.
+- Dernier push vérifié : commit `29e0e16`, **93 fichiers**, clone HTTPS anonyme OK.
+- La branche locale s'appelait `master` et a été renommée `main` (sinon
+  `git push -u origin main` échouait avec `src refspec main does not match any`).
+- Le dépôt est **public** : ne jamais y committer `.env`, `*.rtf`, `cache/`,
+  `out/`, `logs/`. Ces chemins sont dans `.gitignore`, et l'historique a été
+  contrôlé (`git grep` sur tous les commits) : aucun secret, seulement des
+  placeholders (`oc_sk_...`, `github_pat_xxx`).
+
+Pour republier après de nouveaux commits :
 
 ```bash
-git remote add origin git@github.com:frankigoes6/jobpilot.git
-git push -u origin main
+git push origin main
 ```
 
-Deux options pour créer le dépôt :
+Si le dépôt devait être recréé un jour, deux options :
 
-1. **Interface web** : <https://github.com/new> → nom `jobpilot` → **Private** →
-   ne rien initialiser → Create. Puis lancer les deux commandes ci-dessus.
+1. **Interface web** : <https://github.com/new> → nom `jobpilot` → visibilité au
+   choix → ne rien initialiser → Create. Puis :
 2. **Token + API** : créer un token fine-grained (scope `repo`), puis :
 
 ```bash
@@ -358,9 +363,9 @@ tentatives seraient identiques (même réponse sortie du cache) et le `pass^k` s
 
 ## 10. Critères de réussite du rendu
 
-- [ ] Dépôt **privé** `frankigoes6/jobpilot` avec l'historique complet.
-- [ ] `uv run pytest -q` vert et `ruff` propre.
-- [ ] `results/results.csv` à jour (4 niveaux × 40 cas).
+- [x] Dépôt `frankigoes6/jobpilot` (public) avec l'historique complet — 93 fichiers.
+- [x] `uv run pytest -q` vert (27 tests) et `ruff` propre.
+- [ ] `results/results.csv` à jour (4 niveaux × 40 cas) — fait pour v7, à rejouer après la clé.
 - [ ] `pass^3` N2/N3 mesuré **sans cache**, avec cas instables identifiés.
 - [ ] Jeu durci exécuté et résultats archivés.
 - [ ] 20 lettres relues deux fois, `fidelite_retenue` remplie, 0 invention.
@@ -399,9 +404,8 @@ uv run python eval/eval.py --cases eval/cases_durs.jsonl \
 # 3) revue des lettres
 uv run python scripts/revue_lettres.py --generer --verifier
 
-# 4) publication GitHub (dépôt privé à créer d'abord)
-git remote add origin git@github.com:frankigoes6/jobpilot.git
-git push -u origin main
+# 4) publication GitHub (dépôt déjà créé, remote configuré)
+git push origin main
 ```
 
 Si la clé est encore morte, **ne pas** lancer les évals : travailler sur le rapport,

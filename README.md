@@ -2,6 +2,8 @@
 
 Projet **« IA générative · DATA&IA App »**, parcours **Texte** (LLM, RAG, agent).
 
+Dépôt : <https://github.com/frankigoes6/jobpilot> (branche `main`).
+
 À partir d'un CV, le système :
 
 1. récupère des offres de stage/alternance via l'API **Jooble** ;
