@@ -15,6 +15,18 @@ from src.ui import etat as etat_mod
 from src.ui.chat import executer_tour
 from src.ui.cv_upload import EXTENSIONS_ACCEPTEES, extraire_cv
 
+try:  # ZeroGPU sur Hugging Face Spaces exige une fonction @spaces.GPU au démarrage
+    import spaces
+except ImportError:
+    spaces = None
+
+if spaces is not None:
+
+    @spaces.GPU
+    def _marqueur_zerogpu() -> None:
+        """Marqueur ZeroGPU inutilisé (aucun quota GPU consommé)."""
+
+
 STORAGE_KEY = "jobpilot_conversations_v1"
 SECRET_ETAT_DEFAUT = "jobpilot-ui-state-v1"
 MAX_CACHE_CV = 8
@@ -122,9 +134,28 @@ def secret_etat() -> str:
 
 
 def nom_serveur() -> str:
-    return os.getenv("GRADIO_SERVER_NAME", "").strip() or (
-        "0.0.0.0" if os.getenv("SPACE_ID", "").strip() else "127.0.0.1"
-    )
+    """Écoute sur 0.0.0.0 derrière un PaaS (Render, HF Spaces), sinon en local."""
+    valeur = os.getenv("GRADIO_SERVER_NAME", "").strip()
+    if valeur:
+        return valeur
+    if os.getenv("SPACE_ID", "").strip() or os.getenv("PORT", "").strip():
+        return "0.0.0.0"
+    return "127.0.0.1"
+
+
+PORT_DEFAUT = 7860
+
+
+def port_serveur() -> int:
+    """Port d'écoute : GRADIO_SERVER_PORT prioritaire, sinon PORT (Render), sinon 7860."""
+    for nom in ("GRADIO_SERVER_PORT", "PORT"):
+        valeur = os.getenv(nom, "").strip()
+        if valeur:
+            try:
+                return int(valeur)
+            except ValueError:
+                return PORT_DEFAUT
+    return PORT_DEFAUT
 
 
 def normaliser_niveau(valeur: Any) -> int:
@@ -400,7 +431,7 @@ def main() -> None:
     demo = build_app()
     demo.launch(
         server_name=nom_serveur(),
-        server_port=int(os.getenv("GRADIO_SERVER_PORT", "7860")),
+        server_port=port_serveur(),
         auth=auth_selon_env(),
         theme=gr.themes.Soft(),
     )

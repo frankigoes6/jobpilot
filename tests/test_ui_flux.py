@@ -357,6 +357,14 @@ def test_build_app_retourne_blocks_sans_charger_les_ressources() -> None:
     assert app._RESSOURCES is None
 
 
+def test_marqueur_zerogpu_conditionnel() -> None:
+    if app.spaces is None:
+        assert not hasattr(app, "_marqueur_zerogpu")
+    else:
+        assert callable(app._marqueur_zerogpu)
+        assert app._marqueur_zerogpu() is None
+
+
 def test_auth_selon_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("JOBPILOT_UI_USER", raising=False)
     monkeypatch.delenv("JOBPILOT_UI_PASSWORD", raising=False)
@@ -480,6 +488,7 @@ def test_normaliser_niveau_et_handler_on_envoyer(
 def test_nom_serveur_et_secret_etat(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GRADIO_SERVER_NAME", raising=False)
     monkeypatch.delenv("SPACE_ID", raising=False)
+    monkeypatch.delenv("PORT", raising=False)
     assert app.nom_serveur() == "127.0.0.1"
     monkeypatch.setenv("SPACE_ID", "demo-space")
     assert app.nom_serveur() == "0.0.0.0"
@@ -493,6 +502,31 @@ def test_nom_serveur_et_secret_etat(monkeypatch: pytest.MonkeyPatch) -> None:
     assert app.secret_etat() == app.SECRET_ETAT_DEFAUT
     monkeypatch.setenv("JOBPILOT_STATE_SECRET", "  mon-obfuscation  ")
     assert app.secret_etat() == "mon-obfuscation"
+
+
+def test_nom_serveur_port_seul_et_priorite_serveur_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GRADIO_SERVER_NAME", raising=False)
+    monkeypatch.delenv("SPACE_ID", raising=False)
+    monkeypatch.setenv("PORT", "10000")
+    assert app.nom_serveur() == "0.0.0.0"
+    monkeypatch.setenv("GRADIO_SERVER_NAME", "  exemple.com  ")
+    assert app.nom_serveur() == "exemple.com"
+
+
+def test_port_serveur_priorites_et_defaut(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GRADIO_SERVER_PORT", raising=False)
+    monkeypatch.delenv("PORT", raising=False)
+    assert app.port_serveur() == 7860
+    monkeypatch.setenv("PORT", "10000")
+    assert app.port_serveur() == 10000
+    monkeypatch.setenv("GRADIO_SERVER_PORT", " 7861 ")
+    assert app.port_serveur() == 7861
+    monkeypatch.setenv("GRADIO_SERVER_PORT", "   ")
+    assert app.port_serveur() == 10000
+    monkeypatch.setenv("GRADIO_SERVER_PORT", "invalide")
+    assert app.port_serveur() == 7860
 
 
 def test_browserstate_secret_stable(monkeypatch: pytest.MonkeyPatch) -> None:
