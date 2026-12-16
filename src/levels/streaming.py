@@ -16,6 +16,7 @@ from src.citations import est_abstention, extraire_citations
 from src.config import settings as default_settings
 from src.levels.common import SYSTEM_PROMPT, prompt_n1
 from src.memoire import construire_messages
+from src.offres_meta import collecter_offres
 from src.schemas import Citation, ReponseRAG
 
 
@@ -198,6 +199,7 @@ def _n2_en_flux(
 
     final = "Je n'ai pas pu terminer la demande dans la limite d'étapes."
     nudge_envoye = False
+    resultats_outils: list[dict[str, Any]] = []
     for etape in range(max_steps):
         yield {
             "type": "statut",
@@ -304,6 +306,7 @@ def _n2_en_flux(
             if nom == "rediger_lettre" and arguments.get("offre_id"):
                 trace.lettres.append(str(arguments["offre_id"]))
             resultat_outil = executer(ctx, nom, arguments)
+            resultats_outils.append(resultat_outil)
             trace.outils.append(nom)
             trace.artefacts.extend(resultat_outil.get("artefacts", []))
             for passage in resultat_outil.get("passages", []):
@@ -349,6 +352,7 @@ def _n2_en_flux(
         finish_reason=finish_reason,
         outils_appeles=trace.outils,
         artefacts=sorted(set(trace.artefacts)),
+        offres=collecter_offres(getattr(ctx, "offres", {}), resultats_outils, final),
         confirmation_demandee=trace.confirmation_demandee,
     )
     return trace, reponse

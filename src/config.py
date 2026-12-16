@@ -35,6 +35,13 @@ class Settings(BaseSettings):
     # (iCloud évince les gros fichiers .npy). Vide = data/index du projet.
     jobpilot_index_dir: str = ""
 
+    # Persistance des conversations : Turso si URL + token, sinon SQLite local.
+    turso_database_url: str = ""
+    turso_auth_token: str = ""
+    jobpilot_db_path: str = ""
+    la_bonne_alternance_api_key: str = ""
+    jobpilot_live_jobs: str = "1"
+
     llm_top_k: int = 15
     llm_temperature: float = 0.0
     opencode_reasoning_effort: str = "low"

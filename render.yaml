@@ -21,3 +21,13 @@ services:
         generateValue: true
       - key: JOBPILOT_COOKIE_SECURE
         value: "1"
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: JOBPILOT_LIVE_JOBS
+        value: "1"
+      - key: JOOBLE_API_KEY
+        sync: false
+      - key: LA_BONNE_ALTERNANCE_API_KEY
+        sync: false

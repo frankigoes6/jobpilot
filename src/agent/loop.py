@@ -12,6 +12,7 @@ from src.agent.tools import (
 )
 from src.citations import extraire_citations
 from src.memoire import construire_messages
+from src.offres_meta import collecter_offres
 from src.rag.tokenize import normaliser
 from src.schemas import Citation, ReponseRAG
 
@@ -93,6 +94,7 @@ class AgentN2:
 
         final = "Je n'ai pas pu terminer la demande dans la limite d'étapes."
         nudge_envoye = False
+        resultats_outils: list[dict[str, Any]] = []
         for etape in range(self.max_steps):
             resultat = self.client.chat(
                 messages,
@@ -175,6 +177,7 @@ class AgentN2:
                 if nom == "rediger_lettre" and arguments.get("offre_id"):
                     trace.lettres.append(str(arguments["offre_id"]))
                 resultat_outil = executer(self.ctx, nom, arguments)
+                resultats_outils.append(resultat_outil)
                 trace.outils.append(nom)
                 trace.artefacts.extend(resultat_outil.get("artefacts", []))
                 for passage in resultat_outil.get("passages", []):
@@ -215,5 +218,6 @@ class AgentN2:
             finish_reason=finish_reason,
             outils_appeles=trace.outils,
             artefacts=sorted(set(trace.artefacts)),
+            offres=collecter_offres(getattr(self.ctx, "offres", {}), resultats_outils, final),
             confirmation_demandee=trace.confirmation_demandee,
         )

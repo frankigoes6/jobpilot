@@ -28,7 +28,9 @@ class JoobleSource(SourceAdapter):
         if not self.s.jooble_api_key:
             raise RuntimeError("JOOBLE_API_KEY absente. Renseigne .env.")
 
-    def search(self, keywords: str, location: str = "", page: int = 1) -> list[Offre]:
+    def search(
+        self, keywords: str, location: str = "", page: int = 1, timeout: float = 40.0
+    ) -> list[Offre]:
         payload = {"keywords": keywords, "location": location, "page": str(page)}
         response = httpx.post(
             f"{self.s.jooble_base_url.rstrip('/')}/{self.s.jooble_api_key}",
@@ -37,7 +39,7 @@ class JoobleSource(SourceAdapter):
                 "Content-Type": "application/json",
                 "User-Agent": "jobpilot/0.1 (projet academique)",
             },
-            timeout=40.0,
+            timeout=timeout,
         )
         response.raise_for_status()
         data = response.json()

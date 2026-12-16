@@ -67,9 +67,11 @@ class ContexteAgent:
     poids: PoidsMatching = field(default_factory=charger_poids)
     cv_markdown: str | None = None
     cv_source: str = ""
+    recherche_live: Any | None = None
     _codes: list[str] = field(default_factory=list, repr=False)
     _bm25: BM25 | None = field(default=None, repr=False)
     _cache_outils: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
+    _ajouts_live: int = field(default=0, repr=False)
 
     def __post_init__(self) -> None:
         if self.cv_markdown is not None:
@@ -78,6 +80,9 @@ class ContexteAgent:
                 p for p in self.passages if p.doc_type != "cv"
             ] + passages_cv(self.cv_markdown)
             self.profil = charger_profil_texte(self.cv_markdown)
+        self._reconstruire_index()
+
+    def _reconstruire_index(self) -> None:
         self._codes = sorted(self.offres)
         documents = []
         for code in self._codes:
@@ -99,13 +104,33 @@ class ContexteAgent:
             )
         self._bm25 = BM25(documents)
 
+    def ajouter_offre_live(self, offre: Offre) -> str:
+        """Ajoute une offre live avec un code Oxxx stable (ou "" si plafond atteint)."""
+        for code, existante in self.offres.items():
+            if existante.id == offre.id:
+                return code
+        if self._ajouts_live >= 100:
+            return ""
+        numeros = [
+            int(code[1:])
+            for code in self.offres
+            if len(code) == 4 and code.startswith("O") and code[1:].isdigit()
+        ]
+        code = f"O{max(numeros, default=0) + 1:03d}"
+        self.offres[code] = offre
+        self._ajouts_live += 1
+        self._reconstruire_index()
+        return code
+
     def resoudre(self, offre_id: str) -> str | None:
-        """Accepte O084, jooble:..., ou l'identifiant source brut."""
+        """Accepte O084, jooble:..., labonnealternance:..., ou l'identifiant source brut."""
         valeur = (offre_id or "").strip()
         if valeur in self.offres:
             return valeur
-        if valeur.startswith("jooble:"):
-            valeur = valeur.split(":", 1)[1]
+        for prefixe in ("jooble:", "labonnealternance:"):
+            if valeur.startswith(prefixe):
+                valeur = valeur.split(":", 1)[1]
+                break
         for code, offre in self.offres.items():
             if offre.source_id == valeur or offre.id == offre_id:
                 return code
@@ -126,7 +151,7 @@ def rechercher_offres(
 ) -> dict[str, Any]:
     assert ctx._bm25 is not None
     hits = ctx._bm25.search(requete, k=len(ctx._codes))
-    resultats: list[dict[str, Any]] = []
+    resultats_snapshot: list[dict[str, Any]] = []
     ville_normalisee = normaliser(ville or "")
 
     for index, score in hits:
@@ -146,7 +171,7 @@ def rechercher_offres(
             elif ville_normalisee not in normaliser(offre.ville):
                 continue
 
-        resultats.append(
+        resultats_snapshot.append(
             {
                 "offre_id": code,
                 "titre": offre.titre,
@@ -157,10 +182,61 @@ def rechercher_offres(
                 "score_pertinence": round(float(score), 3),
             }
         )
-        if len(resultats) >= limite:
+        if len(resultats_snapshot) >= limite:
             break
 
-    return {"requete": requete, "nombre": len(resultats), "offres": resultats}
+    if ctx.recherche_live is None:
+        return {"requete": requete, "nombre": len(resultats_snapshot), "offres": resultats_snapshot}
+
+    try:
+        resultat_live = ctx.recherche_live.rechercher(
+            requete, contrat=contrat, ville=ville, limite=limite
+        )
+    except Exception:  # noqa: BLE001 - repli snapshot si le live échoue
+        resultat_live = None
+    offres_live = (resultat_live or {}).get("offres") or []
+    if not resultat_live or not offres_live:
+        return {"requete": requete, "nombre": len(resultats_snapshot), "offres": resultats_snapshot}
+
+    resultats_live: list[dict[str, Any]] = []
+    vus: set[str] = set()
+    for position, offre in enumerate(offres_live):
+        if len(resultats_live) >= limite:
+            break
+        cle = offre.cle_dedup()
+        if cle in vus:
+            continue
+        code = ctx.ajouter_offre_live(offre)
+        if not code:
+            continue
+        vus.add(cle)
+        resultats_live.append(
+            {
+                "offre_id": code,
+                "titre": offre.titre,
+                "entreprise": offre.entreprise,
+                "ville": offre.ville,
+                "contrat": inferer_contrat(offre),
+                "salaire": offre.salaire,
+                "score_pertinence": round(max(1.0 - position * 0.01, 0.0), 3),
+            }
+        )
+
+    if not resultats_live:
+        return {"requete": requete, "nombre": len(resultats_snapshot), "offres": resultats_snapshot}
+
+    offres_snapshot = [
+        item
+        for item in resultats_snapshot
+        if ctx.offres[item["offre_id"]].cle_dedup() not in vus
+    ]
+    resultats = (resultats_live + offres_snapshot)[:limite]
+    return {
+        "requete": requete,
+        "nombre": len(resultats),
+        "offres": resultats,
+        "source": resultat_live.get("source"),
+    }
 
 
 def rechercher_corpus(

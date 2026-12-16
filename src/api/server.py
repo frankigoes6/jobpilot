@@ -11,9 +11,9 @@ from typing import Annotated, Any
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from src.api import auth
+from src.api import auth, persistance
 from src.api.ressources import charger_ressources
 from src.config import ROOT
 from src.ui import etat as etat_mod
@@ -40,6 +40,11 @@ class ChatRequest(BaseModel):
 class LoginRequest(BaseModel):
     username: str
     password: str
+
+
+class ConversationEnregistree(BaseModel):
+    conversation: dict[str, Any]
+    metas: dict[str, Any] = Field(default_factory=dict)
 
 
 def _erreur_lisible(exc: BaseException) -> str:
@@ -290,6 +295,45 @@ def create_app() -> FastAPI:
         if not candidat.is_relative_to(dossier) or not candidat.is_file():
             raise introuvable
         return FileResponse(candidat, filename=candidat.name)
+
+    @app.get("/api/conversations")
+    def lister_conversations() -> dict[str, Any]:
+        magasin = persistance.obtenir_magasin()
+        try:
+            conversations = magasin.lister()
+        except persistance.PersistanceIndisponible as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return {
+            "backend": magasin.backend(),
+            "persistant": magasin.persistant(),
+            "conversations": conversations,
+        }
+
+    @app.put("/api/conversations/{conv_id}")
+    def enregistrer_conversation(
+        conv_id: str, corps: ConversationEnregistree
+    ) -> dict[str, Any]:
+        magasin = persistance.obtenir_magasin()
+        try:
+            updated_at = magasin.enregistrer(conv_id, corps.conversation, corps.metas)
+        except persistance.PayloadTropGrand as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except persistance.PersistanceIndisponible as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return {"ok": True, "id": conv_id, "updated_at": updated_at}
+
+    @app.delete("/api/conversations/{conv_id}")
+    def supprimer_conversation(conv_id: str) -> dict[str, bool]:
+        magasin = persistance.obtenir_magasin()
+        try:
+            magasin.supprimer(conv_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except persistance.PersistanceIndisponible as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return {"ok": True}
 
     @app.post("/api/chat")
     def chat(requete: ChatRequest) -> StreamingResponse:

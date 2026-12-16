@@ -11,7 +11,7 @@ class Offre(BaseModel):
     """Offre normalisée, indépendante de la source."""
 
     id: str
-    source: Literal["jooble", "adzuna"]
+    source: Literal["jooble", "adzuna", "labonnealternance"]
     source_id: str
     titre: str
     entreprise: str = ""
@@ -115,6 +115,7 @@ class ReponseRAG(BaseModel):
     # Traçabilité de l'agent (niveaux 2 et 3) ; vides pour N0 et N1.
     outils_appeles: list[str] = Field(default_factory=list)
     artefacts: list[str] = Field(default_factory=list)
+    offres: list[dict[str, Any]] = Field(default_factory=list)
     confirmation_demandee: bool = False
     corrections_appliquees: int = 0
 

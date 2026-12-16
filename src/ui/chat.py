@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from src.config import ROOT
+from src.offres_meta import normaliser_offres
 from src.ui import etat as etat_mod
 
 
@@ -24,7 +25,7 @@ def appliquer_evenement(lignes: list[str], evenement: dict[str, Any]) -> list[st
         statut = evenement.get("statut", "")
         resume = str(evenement.get("resume", "") or nom)
         if statut == "debut":
-            lignes.append(f"🔧 {resume} — en cours…")
+            lignes.append(f"🔧 {resume} : en cours…")
         elif statut == "ok":
             lignes.append(f"✅ {nom} : {resume}")
         elif statut == "refus":
@@ -93,7 +94,7 @@ def formater_footer(
     if artefacts:
         artefacts_texte = ", ".join(artefacts)
         if fichiers:
-            artefacts_texte += " — fichiers : " + ", ".join(f"`{f}`" for f in fichiers)
+            artefacts_texte += " ; fichiers : " + ", ".join(f"`{f}`" for f in fichiers)
     elif fichiers:
         artefacts_texte = "fichiers : " + ", ".join(f"`{f}`" for f in fichiers)
     else:
@@ -103,7 +104,7 @@ def formater_footer(
     tokens_out = getattr(reponse, "tokens_out", 0) or 0
     cout = getattr(reponse, "cout_usd", 0.0) or 0.0
     latence = getattr(reponse, "latence_s", 0.0) or 0.0
-    modele = getattr(reponse, "modele", "") or "—"
+    modele = getattr(reponse, "modele", "") or "-"
     niveau = getattr(reponse, "niveau", "")
     return "\n\n".join(
         [
@@ -170,6 +171,7 @@ def infos_reponse(
             "sources": [],
             "outils": [],
             "artefacts": [],
+            "offres": [],
             "fichiers": fichiers,
             "tokens_in": 0,
             "tokens_out": 0,
@@ -202,6 +204,7 @@ def infos_reponse(
         "sources": sources,
         "outils": [str(o) for o in (getattr(reponse, "outils_appeles", None) or [])],
         "artefacts": [str(a) for a in (getattr(reponse, "artefacts", None) or [])],
+        "offres": normaliser_offres(getattr(reponse, "offres", None) or []),
         "fichiers": fichiers,
         "tokens_in": int(getattr(reponse, "tokens_in", 0) or 0),
         "tokens_out": int(getattr(reponse, "tokens_out", 0) or 0),
@@ -330,6 +333,10 @@ def executer_tour(
             cv_markdown=cv_markdown,
             cv_source=f"CV importé : {cv['nom']}" if cv else "",
         )
+        if ctx.recherche_live is None:
+            from src.sources.live import obtenir_recherche_live
+
+            ctx.recherche_live = obtenir_recherche_live()
 
         for evenement in repondre_en_flux(
             int(niveau),
