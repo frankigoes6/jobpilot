@@ -124,6 +124,98 @@ def _message_erreur(exc: BaseException) -> str:
     return f"{type(exc).__name__} : {texte[:500]}" if texte else type(exc).__name__
 
 
+def _dossier_conversation(base: Path, conv_id: str) -> Path:
+    if not etat_mod.est_id_conversation_sur(conv_id):
+        raise ValueError("identifiant de conversation invalide")
+    racine = (base / "conversations").resolve()
+    dossier_brut = base / "conversations" / conv_id
+    dossier = dossier_brut.resolve()
+    if dossier == racine or not dossier.is_relative_to(racine):
+        raise ValueError("sortie de conversation hors du dossier autorisé")
+    return dossier_brut
+
+
+def _chemins_relatifs(sortie_dir: Path, fichiers: list[str]) -> list[str]:
+    relatifs: list[str] = []
+    for chemin in fichiers:
+        try:
+            relatif = Path(chemin).resolve().relative_to(sortie_dir.resolve())
+            relatifs.append(relatif.as_posix())
+        except (ValueError, OSError):
+            relatifs.append(Path(chemin).name)
+    return relatifs
+
+
+def infos_reponse(
+    reponse: Any,
+    footer: str = "",
+    fichiers_relatifs: list[str] | None = None,
+    erreur: str = "",
+    *,
+    conv_id: str = "",
+) -> dict[str, Any]:
+    """Construit le dictionnaire meta structuré exposé par l'API."""
+    fichiers: list[dict[str, str]] = []
+    for chemin in fichiers_relatifs or []:
+        chemin_propre = str(chemin).replace("\\", "/")
+        fichiers.append(
+            {
+                "chemin": chemin_propre,
+                "nom": Path(chemin_propre).name,
+                "url": f"/api/artefacts/{conv_id}/{chemin_propre}" if conv_id else "",
+            }
+        )
+    if reponse is None:
+        return {
+            "sources": [],
+            "outils": [],
+            "artefacts": [],
+            "fichiers": fichiers,
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cout_usd": 0.0,
+            "latence_s": 0.0,
+            "modele": "",
+            "niveau": 0,
+            "abstention": False,
+            "confirmation_demandee": False,
+            "footer": str(footer or ""),
+            "erreur": str(erreur or ""),
+        }
+    sources = [
+        {
+            "id": str(getattr(citation, "passage_id", "") or ""),
+            "extrait": str(getattr(citation, "extrait", "") or ""),
+        }
+        for citation in (getattr(reponse, "citations", None) or [])
+    ]
+    if not sources:
+        sources = [
+            {"id": str(passage), "extrait": ""}
+            for passage in (getattr(reponse, "passages", None) or [])
+        ]
+    try:
+        niveau = int(getattr(reponse, "niveau", 0) or 0)
+    except (TypeError, ValueError):
+        niveau = 0
+    return {
+        "sources": sources,
+        "outils": [str(o) for o in (getattr(reponse, "outils_appeles", None) or [])],
+        "artefacts": [str(a) for a in (getattr(reponse, "artefacts", None) or [])],
+        "fichiers": fichiers,
+        "tokens_in": int(getattr(reponse, "tokens_in", 0) or 0),
+        "tokens_out": int(getattr(reponse, "tokens_out", 0) or 0),
+        "cout_usd": float(getattr(reponse, "cout_usd", 0.0) or 0.0),
+        "latence_s": float(getattr(reponse, "latence_s", 0.0) or 0.0),
+        "modele": str(getattr(reponse, "modele", "") or ""),
+        "niveau": niveau,
+        "abstention": bool(getattr(reponse, "abstention", False)),
+        "confirmation_demandee": bool(getattr(reponse, "confirmation_demandee", False)),
+        "footer": str(footer or ""),
+        "erreur": str(erreur or ""),
+    }
+
+
 def executer_tour(
     *,
     etat: dict[str, Any],
@@ -133,6 +225,7 @@ def executer_tour(
     ressources: Any = None,
     erreur_chargement: str = "",
     racine_sortie: Path | None = None,
+    avec_footer: bool = True,
 ) -> Iterator[dict[str, Any]]:
     """Orchestre un tour de chat et produit les mises à jour pour l'UI."""
     etat = etat_mod.normaliser_etat(etat)
@@ -145,6 +238,11 @@ def executer_tour(
             "messages": _copie_messages(conv),
             "activite": formater_activite([]),
             "termine": True,
+            "reponse_finale": None,
+            "footer": "",
+            "erreur": "",
+            "fichiers_modifies": [],
+            "message_final": "",
         }
         return
 
@@ -159,18 +257,21 @@ def executer_tour(
     index_assistant = len(etat_mod.conversation_active(etat)["messages"]) - 1
     lignes_activite: list[str] = []
 
-    def _rendu(termine: bool) -> dict[str, Any]:
+    def _rendu(termine: bool, **extra: Any) -> dict[str, Any]:
         courante = etat_mod.conversation_active(etat)
-        return {
+        rendu: dict[str, Any] = {
             "etat": etat,
             "conv_id": conv_id,
             "messages": _copie_messages(courante),
             "activite": formater_activite(lignes_activite),
             "termine": termine,
         }
+        rendu.update(extra)
+        return rendu
 
     if erreur_chargement or ressources is None:
-        message = f"⚠️ Erreur : {erreur_chargement or 'ressources indisponibles'}"
+        erreur_texte = erreur_chargement or "ressources indisponibles"
+        message = f"⚠️ Erreur : {erreur_texte}"
         etat = etat_mod.maj_message(etat, index_assistant, message)
         memoire = [
             *memoire_avant,
@@ -178,7 +279,14 @@ def executer_tour(
             {"role": "assistant", "content": message},
         ]
         etat = etat_mod.maj_memoire(etat, memoire, resume_avant)
-        yield _rendu(True)
+        yield _rendu(
+            True,
+            reponse_finale=None,
+            footer="",
+            erreur=erreur_texte,
+            fichiers_modifies=[],
+            message_final=message,
+        )
         return
 
     yield _rendu(False)
@@ -186,7 +294,7 @@ def executer_tour(
     client = ressources.client
     base = Path(racine_sortie) if racine_sortie is not None else ROOT / "out" / "ui"
     suivi_path = base / "suivi.xlsx"
-    sortie_dir = base / "conversations" / conv_id
+    sortie_dir = _dossier_conversation(base, conv_id)
 
     avant_fichiers = snapshot_fichiers(sortie_dir)
     texte_reponse = ""
@@ -236,24 +344,31 @@ def executer_tour(
             if type_ev == "token":
                 texte_reponse += str(evenement.get("texte", ""))
                 etat = etat_mod.maj_message(etat, index_assistant, texte_reponse)
-                yield _rendu(False)
+                yield _rendu(False, evenement=evenement)
             elif type_ev in ("statut", "outil"):
                 lignes_activite = appliquer_evenement(lignes_activite, evenement)
-                yield _rendu(False)
+                yield _rendu(False, evenement=evenement)
             elif type_ev == "fin":
                 reponse_finale = evenement.get("reponse")
                 break
     except Exception as exc:  # noqa: BLE001 - l'UI doit rester debout
         erreur = exc
 
+    fichiers_absolus = fichiers_modifies(sortie_dir, avant_fichiers)
+    fichiers_relatifs = _chemins_relatifs(sortie_dir, fichiers_absolus)
+    footer = ""
+    erreur_texte = ""
     if reponse_finale is not None:
         final = str(getattr(reponse_finale, "reponse", "") or "").strip() or texte_reponse.strip()
         footer = formater_footer(
             reponse_finale,
             sortie_dir,
-            fichiers=fichiers_modifies(sortie_dir, avant_fichiers),
+            fichiers=fichiers_absolus,
         )
-        affiche = f"{final}\n\n{footer}" if final else footer
+        if avec_footer:
+            affiche = f"{final}\n\n{footer}" if final else footer
+        else:
+            affiche = final
         etat = etat_mod.maj_message(etat, index_assistant, affiche)
         base_memoire = (
             recent
@@ -265,11 +380,13 @@ def executer_tour(
             [*base_memoire, {"role": "assistant", "content": final or "(pas de réponse)"}],
             nouveau_resume,
         )
+        message_final = affiche
     else:
         if erreur is None:
             erreur = RuntimeError("flux terminé sans réponse finale")
+        erreur_texte = _message_erreur(erreur)
         contenu_partiel = texte_reponse.strip()
-        ligne_erreur = f"⚠️ Erreur : {_message_erreur(erreur)}"
+        ligne_erreur = f"⚠️ Erreur : {erreur_texte}"
         affiche = f"{contenu_partiel}\n\n{ligne_erreur}" if contenu_partiel else ligne_erreur
         etat = etat_mod.maj_message(etat, index_assistant, affiche)
         base_memoire = (
@@ -282,5 +399,13 @@ def executer_tour(
             [*base_memoire, {"role": "assistant", "content": affiche}],
             nouveau_resume,
         )
+        message_final = affiche
 
-    yield _rendu(True)
+    yield _rendu(
+        True,
+        reponse_finale=reponse_finale,
+        footer=footer,
+        erreur=erreur_texte,
+        fichiers_modifies=fichiers_relatifs,
+        message_final=message_final,
+    )

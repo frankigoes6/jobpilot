@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import uuid
 from typing import Any
 
@@ -9,6 +10,12 @@ from src.memoire import preparer_conversation
 
 TITRE_DEFAUT = "Nouvelle conversation"
 LONGUEUR_TITRE = 40
+# Format courant c_<12 hex> ; anciens ids séquentiels cN (sauvegardes) tolérés car sans séparateur.
+ID_CONVERSATION = re.compile(r"^(?:c_[0-9a-f]{12}|c[0-9]+)$")
+
+
+def est_id_conversation_sur(valeur: Any) -> bool:
+    return isinstance(valeur, str) and ID_CONVERSATION.fullmatch(valeur) is not None
 
 
 def etat_vide() -> dict[str, Any]:
@@ -80,14 +87,21 @@ def normaliser_etat(valeur: Any) -> dict[str, Any]:
         items = []
 
     conversations: dict[str, dict[str, Any]] = {}
+    correspondance: dict[str, str] = {}
     for cle, brute in items:
         if not isinstance(brute, dict):
             continue
-        cid = brute.get("id") if isinstance(brute.get("id"), str) else ""
-        if not cid and isinstance(cle, str):
-            cid = cle
-        if not cid or cid in conversations:
+        cid_brut = brute.get("id") if isinstance(brute.get("id"), str) else ""
+        if not cid_brut and isinstance(cle, str):
+            cid_brut = cle
+        if not cid_brut:
             continue
+        cid = cid_brut if est_id_conversation_sur(cid_brut) else ""
+        if not cid or cid in conversations:
+            cid = _nouvel_id()
+            while cid in conversations:
+                cid = _nouvel_id()
+        correspondance.setdefault(cid_brut, cid)
         titre = brute.get("titre")
         cv_brut = brute.get("cv")
         cv = None
@@ -111,8 +125,14 @@ def normaliser_etat(valeur: Any) -> dict[str, Any]:
     if not isinstance(compteur, int) or isinstance(compteur, bool) or compteur < 0:
         compteur = 0
 
-    active_id = valeur.get("active_id")
-    if not isinstance(active_id, str) or active_id not in conversations:
+    active_brut = valeur.get("active_id")
+    active_id = ""
+    if isinstance(active_brut, str):
+        if active_brut in conversations:
+            active_id = active_brut
+        elif active_brut in correspondance:
+            active_id = correspondance[active_brut]
+    if not active_id:
         active_id = next(iter(conversations), "")
 
     etat = {"conversations": conversations, "active_id": active_id, "compteur": compteur}

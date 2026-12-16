@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     jooble_api_key: str = ""
     jooble_base_url: str = "https://fr.jooble.org/api"
 
+    # Auth de l'interface web (optionnelle : ouverte si les deux sont vides).
+    jobpilot_ui_user: str = ""
+    jobpilot_ui_password: str = ""
+    jobpilot_session_secret: str = ""
+    jobpilot_cookie_secure: str = ""
+
     # Surcharge optionnelle : utile si le projet est dans un dossier synchronisé
     # (iCloud évince les gros fichiers .npy). Vide = data/index du projet.
     jobpilot_index_dir: str = ""
