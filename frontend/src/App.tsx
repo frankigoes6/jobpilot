@@ -65,7 +65,6 @@ export default function App() {
   const [metas, setMetas] = useState<Metas>(initial.metas);
   const [niveau, setNiveau] = useState<Niveau>(initial.niveau);
   const [theme, setTheme] = useState<Theme | null>(initial.theme);
-  const [autoriserExcel, setAutoriserExcel] = useState(false);
   const [live, setLiveState] = useState<Live | null>(null);
   const [auth, setAuth] = useState<Auth>({ phase: "chargement" });
   const [menuOuvert, setMenuOuvert] = useState(false);
@@ -89,8 +88,6 @@ export default function App() {
   const liveRef = useRef<Live | null>(null);
   const niveauRef = useRef(niveau);
   niveauRef.current = niveau;
-  const autoriserRef = useRef(autoriserExcel);
-  autoriserRef.current = autoriserExcel;
   const abortRef = useRef<AbortController | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -448,8 +445,6 @@ export default function App() {
       if (!convId || !(convId in courant.conversations)) return;
       const etatEnvoye = courant;
       const niveauDemande = niveauRef.current;
-      const excel = autoriserRef.current;
-      setAutoriserExcel(false);
 
       const controller = new AbortController();
       abortRef.current = controller;
@@ -464,7 +459,6 @@ export default function App() {
               etat: etatEnvoye,
               question: texte,
               niveau: niveauDemande,
-              autoriser_excel: excel,
             },
             (ev) => {
               if (ev.event === "token") {
@@ -698,8 +692,6 @@ export default function App() {
           enCours={enCours}
           niveau={niveau}
           onNiveau={setNiveau}
-          autoriserExcel={autoriserExcel}
-          onAutoriserExcel={setAutoriserExcel}
           onEnvoyer={envoyer}
           onArreter={arreter}
           composerRef={composerRef}

@@ -224,7 +224,6 @@ def executer_tour(
     etat: dict[str, Any],
     question: str,
     niveau: int,
-    autoriser_excel: bool,
     ressources: Any = None,
     erreur_chargement: str = "",
     racine_sortie: Path | None = None,
@@ -329,7 +328,7 @@ def executer_tour(
             suivi_path=suivi_path,
             sortie_dir=sortie_dir,
             date_reference=None,
-            confirmer=lambda description: bool(autoriser_excel),
+            confirmer=lambda _: False,
             cv_markdown=cv_markdown,
             cv_source=f"CV importé : {cv['nom']}" if cv else "",
         )
@@ -346,6 +345,7 @@ def executer_tour(
             retriever=retriever,
             historique=historique,
             resume=nouveau_resume,
+            inclure_suivi=False,
         ):
             type_ev = evenement.get("type")
             if type_ev == "token":

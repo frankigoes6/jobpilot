@@ -4,7 +4,12 @@ import json
 from collections.abc import Generator, Iterator
 from typing import Any
 
-from src.agent.loop import SYSTEME_AGENT, Trace, _exige_mise_a_jour
+from src.agent.loop import (
+    SYSTEME_AGENT,
+    SYSTEME_AGENT_SANS_SUIVI,
+    Trace,
+    _exige_mise_a_jour,
+)
 from src.agent.tools import (
     OUTILS,
     OUTILS_IRREVERSIBLES,
@@ -12,6 +17,11 @@ from src.agent.tools import (
     rediger_lettre,
     verifier_lettre,
 )
+
+OUTILS_SUIVI = {"lire_suivi", "mettre_a_jour_suivi"}
+OUTILS_SANS_SUIVI = [
+    outil for outil in OUTILS if outil["function"]["name"] not in OUTILS_SUIVI
+]
 from src.citations import est_abstention, extraire_citations
 from src.config import settings as default_settings
 from src.levels.common import SYSTEM_PROMPT, prompt_n1
@@ -185,11 +195,14 @@ def _n2_en_flux(
     resume: str,
     max_steps: int,
     max_tokens: int,
+    inclure_suivi: bool = True,
 ) -> Generator[dict[str, Any], None, tuple[Trace, ReponseRAG]]:
     if ctx.client is None:
         ctx.client = client
+    systeme = SYSTEME_AGENT if inclure_suivi else SYSTEME_AGENT_SANS_SUIVI
+    outils = OUTILS if inclure_suivi else OUTILS_SANS_SUIVI
     messages: list[dict[str, Any]] = construire_messages(
-        SYSTEME_AGENT, demande, historique, resume
+        systeme, demande, historique, resume
     )
     trace = Trace()
     tokens_in = tokens_out = 0
@@ -208,7 +221,7 @@ def _n2_en_flux(
         resultat = yield from _diffuser(
             client,
             messages,
-            tools=OUTILS,
+            tools=outils,
             tool_choice="auto",
             max_tokens=max_tokens,
             tags={"niveau": 2, "etape": etape, "flux": True},
@@ -233,7 +246,8 @@ def _n2_en_flux(
 
         if not resultat.tool_calls:
             if (
-                not nudge_envoye
+                inclure_suivi
+                and not nudge_envoye
                 and not trace.confirmation_demandee
                 and "mettre_a_jour_suivi" not in trace.outils
                 and _exige_mise_a_jour(demande)
@@ -261,6 +275,26 @@ def _n2_en_flux(
                 arguments = {}
             if not isinstance(arguments, dict):
                 arguments = {}
+
+            if not inclure_suivi and nom in OUTILS_SUIVI:
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": appel.get("id", ""),
+                        "content": json.dumps(
+                            {"erreur": f"outil indisponible : {nom}"},
+                            ensure_ascii=False,
+                        ),
+                    }
+                )
+                yield {
+                    "type": "outil",
+                    "nom": nom,
+                    "arguments": arguments,
+                    "statut": "erreur",
+                    "resume": "outil désactivé",
+                }
+                continue
 
             yield {
                 "type": "outil",
@@ -367,6 +401,7 @@ def _n2_public(
     resume: str,
     max_steps: int,
     max_tokens: int,
+    inclure_suivi: bool = True,
 ) -> Iterator[dict[str, Any]]:
     _trace, reponse = yield from _n2_en_flux(
         client,
@@ -376,6 +411,7 @@ def _n2_public(
         resume=resume,
         max_steps=max_steps,
         max_tokens=max_tokens,
+        inclure_suivi=inclure_suivi,
     )
     yield {"type": "fin", "reponse": reponse}
 
@@ -389,6 +425,7 @@ def _n3_en_flux(
     resume: str,
     max_steps: int,
     max_tokens: int,
+    inclure_suivi: bool = True,
 ) -> Iterator[dict[str, Any]]:
     trace, base = yield from _n2_en_flux(
         client,
@@ -398,6 +435,7 @@ def _n3_en_flux(
         resume=resume,
         max_steps=max_steps,
         max_tokens=max_tokens,
+        inclure_suivi=inclure_suivi,
     )
     base.niveau = 3
     lettres = list(dict.fromkeys(trace.lettres))
@@ -497,6 +535,7 @@ def repondre_en_flux(
     resume: str = "",
     max_steps: int = 16,
     max_tokens: int | None = None,
+    inclure_suivi: bool = True,
 ) -> Iterator[dict[str, Any]]:
     if niveau not in (0, 1, 2, 3):
         raise ValueError(f"niveau inconnu : {niveau}")
@@ -531,6 +570,7 @@ def repondre_en_flux(
             resume=resume,
             max_steps=max_steps,
             max_tokens=mt,
+            inclure_suivi=inclure_suivi,
         )
     return _n3_en_flux(
         client,
@@ -540,4 +580,5 @@ def repondre_en_flux(
         resume=resume,
         max_steps=max_steps,
         max_tokens=mt,
+        inclure_suivi=inclure_suivi,
     )

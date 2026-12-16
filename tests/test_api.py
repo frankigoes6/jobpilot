@@ -100,6 +100,7 @@ def _faux_flux_complet(vus: dict[str, Any]):
             retriever=retriever,
             historique=list(historique or []),
             resume=resume,
+            inclure_suivi=kwargs.get("inclure_suivi"),
         )
         yield {"type": "statut", "texte": "Réflexion…"}
         yield {
@@ -140,7 +141,6 @@ def test_auth_obligatoire_cookie_et_logout(monkeypatch: pytest.MonkeyPatch) -> N
     chat = client.post("/api/chat", json={"question": "Bonjour"})
     assert chat.status_code == 401
     assert chat.json() == {"detail": "Authentification requise"}
-    assert client.post("/api/suivi/reset").status_code == 401
     assert client.get("/api/artefacts/c_x/lettres/a.md").status_code == 401
     cv = client.post(
         "/api/cv/extract",
@@ -202,7 +202,7 @@ def test_chat_sse_flux_complet_et_meta(
     question = "Trouve-moi des offres data à Paris"
     reponse = client.post(
         "/api/chat",
-        json={"etat": None, "question": question, "niveau": 2, "autoriser_excel": False},
+        json={"etat": None, "question": question, "niveau": 2},
     )
     assert reponse.status_code == 200
     assert reponse.headers["content-type"].startswith("text/event-stream")
@@ -270,7 +270,9 @@ def test_chat_sse_flux_complet_et_meta(
 
     assert vus["niveau"] == 2
     assert vus["question"] == question
+    assert vus["inclure_suivi"] is False
     assert vus["ctx"].suivi_path == tmp_path / "suivi.xlsx"
+    assert vus["ctx"].confirmer("mettre_a_jour_suivi") is False
     assert vus["ctx"].sortie_dir == tmp_path / "conversations" / conv_id
     assert vus["retriever"] is ressources.retriever_base
 
@@ -420,26 +422,15 @@ def test_artefacts_telechargement_et_traversee(
         assert "SECRET" not in refus.text
 
 
-def test_reset_suivi_copie_demo_sans_la_modifier(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    demo = tmp_path / "demo.xlsx"
-    demo.write_bytes(b"demo-bytes")
-    sandbox = tmp_path / "out" / "suivi.xlsx"
-    monkeypatch.setattr(server, "SUIVI_DEMO", demo)
-    monkeypatch.setattr(server, "SUIVI_SANDBOX", sandbox)
-
-    client = TestClient(server.create_app())
-    premier = client.post("/api/suivi/reset")
-    assert premier.status_code == 200
-    assert premier.json() == {"ok": True}
-    assert sandbox.read_bytes() == b"demo-bytes"
-
-    sandbox.write_bytes(b"modifie")
-    second = client.post("/api/suivi/reset")
-    assert second.status_code == 200
-    assert sandbox.read_bytes() == b"demo-bytes"
-    assert demo.read_bytes() == b"demo-bytes"
+def test_route_reset_suivi_retiree() -> None:
+    application = server.create_app()
+    chemins = {getattr(route, "path", "") for route in application.routes}
+    assert "/api/suivi/reset" not in chemins
+    client = TestClient(application)
+    reponse = client.post("/api/suivi/reset")
+    assert reponse.status_code in (404, 405)
+    assert not hasattr(server, "SUIVI_DEMO")
+    assert not hasattr(server, "SUIVI_SANDBOX")
 
 
 def test_frontend_statique_et_fallback_spa(
@@ -478,7 +469,6 @@ def test_executer_tour_sans_footer_expose_evenements_et_meta(
             etat=E.normaliser_etat(None),
             question="Question",
             niveau=2,
-            autoriser_excel=False,
             ressources=FakeRessources(),
             racine_sortie=tmp_path,
             avec_footer=False,
@@ -498,6 +488,8 @@ def test_executer_tour_sans_footer_expose_evenements_et_meta(
     for maj in intermediaires:
         for cle in ("etat", "conv_id", "messages", "activite", "termine"):
             assert cle in maj
+
+    assert vus["inclure_suivi"] is False
 
     final = mises_a_jour[-1]
     assert final["termine"] is True
@@ -713,7 +705,6 @@ def test_auth_config_partielle_fail_closed(monkeypatch: pytest.MonkeyPatch) -> N
         ("get", "/api/me"),
         ("post", "/api/chat"),
         ("post", "/api/login"),
-        ("post", "/api/suivi/reset"),
     ):
         reponse = getattr(client, methode)(url)
         assert reponse.status_code == 503, url
@@ -821,31 +812,6 @@ def test_cv_filename_traversee_et_pdf_docx_corrompus() -> None:
     )
     assert docx.status_code == 400
     assert docx.json()["detail"]
-
-
-def test_reset_suivi_atomique_demo_absente_et_sans_residu(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    demo = tmp_path / "demo.xlsx"
-    sandbox = tmp_path / "out" / "suivi.xlsx"
-    sandbox.parent.mkdir(parents=True)
-    sandbox.write_bytes(b"ancien")
-    monkeypatch.setattr(server, "SUIVI_DEMO", demo)
-    monkeypatch.setattr(server, "SUIVI_SANDBOX", sandbox)
-    client = TestClient(server.create_app())
-
-    absent = client.post("/api/suivi/reset")
-    assert absent.status_code == 500
-    assert "réinitialisation impossible" in absent.json()["detail"]
-    assert sandbox.read_bytes() == b"ancien"
-    assert not list(sandbox.parent.glob(".suivi-*.tmp"))
-
-    demo.write_bytes(b"nouveau")
-    ok = client.post("/api/suivi/reset")
-    assert ok.status_code == 200
-    assert ok.json() == {"ok": True}
-    assert sandbox.read_bytes() == b"nouveau"
-    assert not list(sandbox.parent.glob(".suivi-*.tmp"))
 
 
 def test_chat_sse_streaming_incremental(

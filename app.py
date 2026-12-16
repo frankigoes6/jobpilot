@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shutil
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,8 +29,6 @@ if spaces is not None:
 STORAGE_KEY = "jobpilot_conversations_v1"
 SECRET_ETAT_DEFAUT = "jobpilot-ui-state-v1"
 MAX_CACHE_CV = 8
-SUIVI_DEMO = ROOT / "data" / "suivi" / "suivi_demo.xlsx"
-SUIVI_SANDBOX = ROOT / "out" / "ui" / "suivi.xlsx"
 CV_PROJET = ROOT / "data" / "cv" / "cv.md"
 
 _VERROU = threading.Lock()
@@ -110,14 +107,6 @@ def charger_ressources() -> Ressources:
             retriever_base=retriever,
         )
         return _RESSOURCES
-
-
-def assurer_suivi_sandbox(*, ecraser: bool = False) -> Path:
-    """Copie le suivi démo vers le sandbox out/ui (jamais l'inverse)."""
-    if ecraser or not SUIVI_SANDBOX.exists():
-        SUIVI_SANDBOX.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(SUIVI_DEMO, SUIVI_SANDBOX)
-    return SUIVI_SANDBOX
 
 
 def auth_selon_env() -> tuple[str, str] | None:
@@ -265,21 +254,11 @@ def on_cv_projet(etat: Any) -> tuple[Any, ...]:
     return etat, _statut_cv(conv), gr.update(visible=False)
 
 
-def on_reset_suivi() -> str:
-    try:
-        assurer_suivi_sandbox(ecraser=True)
-    except Exception as exc:  # noqa: BLE001
-        return f"⚠️ Impossible de réinitialiser le suivi : {type(exc).__name__}"
-    return "✅ Suivi réinitialisé depuis la démo."
-
-
 def on_envoyer(
     etat: Any,
     question: str,
     niveau: int,
-    autoriser_excel: bool,
 ) -> Any:
-    autoriser = bool(autoriser_excel)
     niveau_valide = normaliser_niveau(niveau)
     etat_propre = etat_mod.normaliser_etat(etat)
     try:
@@ -292,7 +271,6 @@ def on_envoyer(
         etat=etat_propre,
         question=question,
         niveau=niveau_valide,
-        autoriser_excel=autoriser,
         ressources=ressources,
         erreur_chargement=erreur_chargement,
     ):
@@ -304,14 +282,12 @@ def on_envoyer(
             mise_a_jour["messages"],
             mise_a_jour["activite"],
             "",
-            False,
             _statut_cv(conv),
             gr.update(visible=conv.get("cv") is not None),
         )
 
 
 def build_app() -> gr.Blocks:
-    assurer_suivi_sandbox()
     with gr.Blocks(title="JobPilot") as demo:
         etat = gr.BrowserState(
             default_value=None, storage_key=STORAGE_KEY, secret=secret_etat()
@@ -332,9 +308,6 @@ def build_app() -> gr.Blocks:
             )
             statut_cv = gr.Markdown(_statut_cv({"cv": None}))
             bouton_cv_projet = gr.Button("Revenir au CV du projet", visible=False)
-            gr.Markdown("---\n### Suivi Excel")
-            bouton_reset_suivi = gr.Button("Réinitialiser le suivi")
-            statut_suivi = gr.Markdown("")
 
         chatbot = gr.Chatbot(label="Conversation", height=560)
         activite = gr.Markdown("_Aucune activité pour ce tour._", label="Activité de l'agent")
@@ -356,10 +329,6 @@ def build_app() -> gr.Blocks:
                 ],
                 value=2,
                 label="Niveau de raisonnement",
-            )
-            autoriser_excel = gr.Checkbox(
-                label="Autoriser l'écriture Excel (suivi) pour ce message",
-                value=False,
             )
 
         demo.load(
@@ -406,19 +375,13 @@ def build_app() -> gr.Blocks:
             inputs=[etat],
             outputs=[etat, statut_cv, bouton_cv_projet],
         )
-        bouton_reset_suivi.click(
-            fn=on_reset_suivi,
-            inputs=None,
-            outputs=[statut_suivi],
-        )
-        entrees = [etat, question, niveau, autoriser_excel]
+        entrees = [etat, question, niveau]
         sorties = [
             etat,
             radio_conversations,
             chatbot,
             activite,
             question,
-            autoriser_excel,
             statut_cv,
             bouton_cv_projet,
         ]

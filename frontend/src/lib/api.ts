@@ -99,10 +99,6 @@ export function extraireCv(fichier: File): Promise<{ nom: string; markdown: stri
   });
 }
 
-export function resetSuivi(): Promise<{ ok: boolean }> {
-  return requete<{ ok: boolean }>("/api/suivi/reset", { method: "POST" });
-}
-
 export interface ReponseConversations {
   backend: "turso" | "local";
   persistant: boolean;
@@ -138,7 +134,6 @@ export interface ChatRequest {
   etat: Etat;
   question: string;
   niveau: Niveau;
-  autoriser_excel: boolean;
 }
 
 export async function streamChat(

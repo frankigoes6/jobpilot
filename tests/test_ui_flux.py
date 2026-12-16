@@ -88,6 +88,7 @@ def test_flux_complet_streaming_footer_et_memoire(
             retriever=retriever,
             historique=list(historique or []),
             resume=resume,
+            inclure_suivi=kwargs.get("inclure_suivi"),
         )
         yield {"type": "statut", "texte": "Réflexion…"}
         yield {
@@ -120,7 +121,6 @@ def test_flux_complet_streaming_footer_et_memoire(
             etat=_etat_avec_question(),
             question="Question courante",
             niveau=2,
-            autoriser_excel=False,
             ressources=ressources,
             racine_sortie=tmp_path,
         )
@@ -162,6 +162,7 @@ def test_flux_complet_streaming_footer_et_memoire(
         {"role": "assistant", "content": "Réponse précédente"},
     ]
     assert vus["resume"] == ""
+    assert vus["inclure_suivi"] is False
     ctx = vus["ctx"]
     assert ctx.suivi_path == tmp_path / "suivi.xlsx"
     assert ctx.sortie_dir == tmp_path / "conversations" / final["conv_id"]
@@ -190,7 +191,6 @@ def test_erreur_api_capturee(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
             etat=E.normaliser_etat(None),
             question="Question",
             niveau=2,
-            autoriser_excel=False,
             ressources=FakeRessources(),
             racine_sortie=tmp_path,
         )
@@ -213,7 +213,6 @@ def test_erreur_sans_cle_api(tmp_path: Path) -> None:
             etat=E.normaliser_etat(None),
             question="Bonjour",
             niveau=2,
-            autoriser_excel=False,
             ressources=None,
             erreur_chargement="clé API absente (OPENCODE_API_KEY)",
             racine_sortie=tmp_path,
@@ -227,14 +226,16 @@ def test_erreur_sans_cle_api(tmp_path: Path) -> None:
     assert len(conv["memoire"]) == 2
 
 
-def test_excel_refus_sans_ecriture_et_demo_intacte(
+def test_ui_sans_suivi_aucune_ecriture_et_demo_intacte(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     demo = Path("data/suivi/suivi_demo.xlsx")
     hash_avant = _hash(demo)
     appels_confirmer: list[bool] = []
+    vus: dict[str, Any] = {}
 
     def faux_flux(niveau, client, question, *, ctx=None, **kwargs):
+        vus["inclure_suivi"] = kwargs.get("inclure_suivi")
         accord = ctx.confirmer("mettre_a_jour_suivi")
         appels_confirmer.append(accord)
         if not accord:
@@ -254,56 +255,15 @@ def test_excel_refus_sans_ecriture_et_demo_intacte(
             etat=E.normaliser_etat(None),
             question="Postule à O001",
             niveau=2,
-            autoriser_excel=False,
             ressources=FakeRessources(),
             racine_sortie=tmp_path,
         )
     )[-1]
+    assert vus["inclure_suivi"] is False
     assert appels_confirmer == [False]
     assert not (tmp_path / "suivi.xlsx").exists()
     assert any("🚫 mettre_a_jour_suivi" in m["activite"] for m in [final])
     assert _hash(demo) == hash_avant
-
-
-def test_excel_autorise_ecrit_dans_sandbox(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    demo = Path("data/suivi/suivi_demo.xlsx")
-    hash_avant = _hash(demo)
-    appels_confirmer: list[bool] = []
-
-    def faux_flux(niveau, client, question, *, ctx=None, **kwargs):
-        accord = ctx.confirmer("mettre_a_jour_suivi")
-        appels_confirmer.append(accord)
-        if accord:
-            from src.agent.tools import mettre_a_jour_suivi
-
-            resultat = mettre_a_jour_suivi(ctx, "O001", "Postulé")
-            yield {
-                "type": "outil",
-                "nom": "mettre_a_jour_suivi",
-                "arguments": {"offre_id": "O001"},
-                "statut": "ok" if resultat.get("ok") else "erreur",
-                "resume": "mise à jour",
-            }
-        yield {"type": "fin", "reponse": _reponse()}
-
-    monkeypatch.setattr(streaming, "repondre_en_flux", faux_flux)
-
-    final = list(
-        executer_tour(
-            etat=E.normaliser_etat(None),
-            question="Postule à O001",
-            niveau=2,
-            autoriser_excel=True,
-            ressources=FakeRessources(),
-            racine_sortie=tmp_path,
-        )
-    )[-1]
-    assert appels_confirmer == [True]
-    assert (tmp_path / "suivi.xlsx").exists()
-    assert _hash(demo) == hash_avant
-    assert final["termine"] is True
 
 
 def test_cv_custom_transmis_a_la_conversation(
@@ -327,7 +287,6 @@ def test_cv_custom_transmis_a_la_conversation(
             etat=etat,
             question="Question",
             niveau=2,
-            autoriser_excel=False,
             ressources=ressources,
             racine_sortie=tmp_path,
         )
@@ -398,7 +357,6 @@ def test_footer_ignore_les_anciens_artefacts(
             etat=etat,
             question="Premier tour",
             niveau=2,
-            autoriser_excel=False,
             ressources=FakeRessources(),
             racine_sortie=tmp_path,
         )
@@ -411,7 +369,6 @@ def test_footer_ignore_les_anciens_artefacts(
             etat=premier["etat"],
             question="Deuxième tour",
             niveau=2,
-            autoriser_excel=False,
             ressources=FakeRessources(),
             racine_sortie=tmp_path,
         )
@@ -477,11 +434,12 @@ def test_normaliser_niveau_et_handler_on_envoyer(
         raise RuntimeError("clé absente")
 
     monkeypatch.setattr(app, "charger_ressources", echec)
-    resultats = list(app.on_envoyer(E.normaliser_etat(None), "Bonjour", None, True))
+    resultats = list(app.on_envoyer(E.normaliser_etat(None), "Bonjour", None))
     assert resultats
     dernier = resultats[-1]
+    assert len(dernier) == 7
     assert dernier[4] == ""  # question vidée
-    assert dernier[5] is False  # case Excel réinitialisée
+    assert "CV" in dernier[5]
     assert "⚠️ Erreur" in dernier[2][-1]["content"]
 
 

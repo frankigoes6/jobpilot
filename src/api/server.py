@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -21,8 +20,6 @@ from src.ui.chat import executer_tour, infos_reponse
 from src.ui.cv_upload import extraire_cv
 
 RACINE_SORTIE = ROOT / "out" / "ui"
-SUIVI_DEMO = ROOT / "data" / "suivi" / "suivi_demo.xlsx"
-SUIVI_SANDBOX = ROOT / "out" / "ui" / "suivi.xlsx"
 FRONTEND_DIST_DEFAUT = ROOT / "frontend" / "dist"
 MAX_TAILLE_CV = 5 * 1024 * 1024
 MARGE_MULTIPART = 64 * 1024
@@ -34,7 +31,6 @@ class ChatRequest(BaseModel):
     etat: dict[str, Any] | None = None
     question: str
     niveau: int = 2
-    autoriser_excel: bool = False
 
 
 class LoginRequest(BaseModel):
@@ -89,7 +85,6 @@ def _flux_chat(requete: ChatRequest) -> Iterator[str]:
             etat=etat_propre,
             question=requete.question,
             niveau=_normaliser_niveau(requete.niveau),
-            autoriser_excel=bool(requete.autoriser_excel),
             ressources=ressources,
             erreur_chargement=erreur_chargement,
             racine_sortie=RACINE_SORTIE,
@@ -241,33 +236,6 @@ def create_app() -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"nom": nom, "markdown": markdown}
-
-    @app.post("/api/suivi/reset")
-    def reset_suivi() -> dict[str, bool]:
-        sandbox = Path(SUIVI_SANDBOX)
-        temporaire: Path | None = None
-        try:
-            sandbox.parent.mkdir(parents=True, exist_ok=True)
-            fd, nom_tmp = tempfile.mkstemp(
-                prefix=".suivi-", suffix=".tmp", dir=sandbox.parent
-            )
-            os.close(fd)
-            temporaire = Path(nom_tmp)
-            shutil.copyfile(SUIVI_DEMO, temporaire)
-            os.replace(temporaire, sandbox)
-            temporaire = None
-        except Exception as exc:
-            raise HTTPException(
-                status_code=500,
-                detail=f"réinitialisation impossible : {type(exc).__name__}",
-            ) from exc
-        finally:
-            if temporaire is not None:
-                try:
-                    temporaire.unlink(missing_ok=True)
-                except OSError:
-                    pass
-        return {"ok": True}
 
     @app.get("/api/artefacts/{conv_id}/{chemin:path}")
     def artefact(conv_id: str, chemin: str) -> FileResponse:

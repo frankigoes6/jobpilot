@@ -1,5 +1,5 @@
 import { useRef, useState, type DragEvent } from "react";
-import { ApiError, extraireCv, resetSuivi } from "../lib/api";
+import { ApiError, extraireCv } from "../lib/api";
 import { cn } from "../lib/cn";
 import { extraitApercu } from "../lib/format";
 import { validerFichierCv } from "../lib/store";
@@ -47,11 +47,6 @@ export function Sidebar({
   const [survolCv, setSurvolCv] = useState(false);
   const [chargementCv, setChargementCv] = useState(false);
   const [erreurCv, setErreurCv] = useState<string | null>(null);
-  const [resetStatut, setResetStatut] = useState<{
-    type: "ok" | "erreur";
-    texte: string;
-  } | null>(null);
-  const [resetEnCours, setResetEnCours] = useState(false);
   const inputCvRef = useRef<HTMLInputElement>(null);
 
   const conversations = Object.values(etat.conversations);
@@ -96,30 +91,6 @@ export function Sidebar({
   function surDragOverCv(e: DragEvent<HTMLElement>) {
     e.preventDefault();
     if (!chargementCv) setSurvolCv(true);
-  }
-
-  async function reinitialiserSuivi() {
-    if (resetEnCours) return;
-    setResetEnCours(true);
-    setResetStatut(null);
-    try {
-      await resetSuivi();
-      setResetStatut({ type: "ok", texte: "Suivi Excel réinitialisé." });
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        onSessionExpiree();
-        return;
-      }
-      setResetStatut({
-        type: "erreur",
-        texte:
-          err instanceof ApiError
-            ? err.detail
-            : "Impossible de réinitialiser le suivi Excel.",
-      });
-    } finally {
-      setResetEnCours(false);
-    }
   }
 
   return (
@@ -311,38 +282,6 @@ export function Sidebar({
             ) : null}
           </section>
 
-          <section aria-label="Suivi Excel" className="space-y-1.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Suivi Excel
-            </h3>
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full"
-              onClick={() => void reinitialiserSuivi()}
-              disabled={resetEnCours}
-            >
-              <Icon
-                nom={resetEnCours ? "spinner" : "refresh"}
-                className={cn("h-3.5 w-3.5", resetEnCours && "spinner")}
-              />
-              {resetEnCours ? "Réinitialisation…" : "Réinitialiser le suivi"}
-            </Button>
-            <p className="text-[11px] leading-4 text-muted-foreground">
-              La sandbox Excel est remise à zéro depuis la démo.
-            </p>
-            {resetStatut ? (
-              <p
-                role={resetStatut.type === "erreur" ? "alert" : "status"}
-                className={cn(
-                  "text-xs",
-                  resetStatut.type === "erreur" ? "text-destructive" : "text-emerald-600 dark:text-emerald-400",
-                )}
-              >
-                {resetStatut.texte}
-              </p>
-            ) : null}
-          </section>
         </div>
 
         <div className="space-y-2 border-t border-border px-4 py-3">

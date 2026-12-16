@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -270,6 +271,119 @@ def test_cache_ttl_et_url_invalide(monkeypatch: pytest.MonkeyPatch) -> None:
     assert resultat["offres"][0].source == "jooble"
 
 
+def _settings_jooble() -> Any:
+    return SimpleNamespace(
+        la_bonne_alternance_api_key="",
+        jooble_api_key="cle-jooble",
+        jooble_base_url="https://fr.jooble.org/api",
+        jobpilot_live_jobs="1",
+    )
+
+
+def _faux_post_jooble(compteur: dict[str, int], jobs: list[dict[str, Any]] | None = None):
+    def faux_post(url, **kwargs):
+        compteur["post"] += 1
+        if jobs is not None:
+            return FakeResponse({"jobs": jobs})
+        return FakeResponse(
+            {
+                "jobs": [
+                    {
+                        "id": f"j-{compteur['post']}",
+                        "title": "Data Analyst stage",
+                        "company": "Acme",
+                        "location": "Paris",
+                        "type": "Stage",
+                        "snippet": "python",
+                        "link": "https://example.test/offre",
+                    }
+                ]
+            }
+        )
+
+    return faux_post
+
+
+def test_jooble_plafond_cache_et_negatif_non_comptes(monkeypatch: pytest.MonkeyPatch) -> None:
+    compteur = {"post": 0}
+    monkeypatch.setattr(live_mod.httpx, "post", _faux_post_jooble(compteur))
+    live = RechercheOffresLive(settings=_settings_jooble(), max_appels_jooble_jour=100)
+
+    premier = live.rechercher("data", contrat="stage", ville="Paris", limite=8)
+    second = live.rechercher("data", contrat="stage", ville="Paris", limite=8)
+    assert premier is not None and second is not None
+    assert compteur["post"] == 1
+    assert live._appels_jooble_jour == 1
+
+    autre = live.rechercher("python", contrat="stage", ville="Paris", limite=8)
+    assert autre is not None
+    assert compteur["post"] == 2
+    assert live._appels_jooble_jour == 2
+
+    negatif = RechercheOffresLive(settings=_settings_jooble(), max_appels_jooble_jour=100)
+    monkeypatch.setattr(live_mod.httpx, "post", _faux_post_jooble(compteur, jobs=[]))
+    avant = compteur["post"]
+    assert negatif.rechercher("data", contrat="stage", ville="Paris", limite=8) is None
+    assert negatif.rechercher("data", contrat="stage", ville="Paris", limite=8) is None
+    assert compteur["post"] == avant + 1
+    assert negatif._appels_jooble_jour == 1
+
+
+def test_jooble_plafond_quotidien_et_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    compteur = {"post": 0}
+    faux_post = _faux_post_jooble(compteur)
+    monkeypatch.setattr(live_mod.httpx, "post", faux_post)
+    live = RechercheOffresLive(settings=_settings_jooble(), max_appels_jooble_jour=2)
+
+    assert live.rechercher("data", contrat="stage", ville="Paris", limite=8) is not None
+    assert live.rechercher("python", contrat="stage", ville="Paris", limite=8) is not None
+    assert live._appels_jooble_jour == 2
+
+    assert live.rechercher("sql", contrat="stage", ville="Paris", limite=8) is None
+    assert compteur["post"] == 2
+    assert live._appels_jooble_jour == 2
+
+
+def test_jooble_plafond_remis_a_zero_nouveau_jour_utc(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    compteur = {"post": 0}
+    monkeypatch.setattr(live_mod.httpx, "post", _faux_post_jooble(compteur))
+    live = RechercheOffresLive(settings=_settings_jooble(), max_appels_jooble_jour=1)
+    live._jour_jooble = date(2000, 1, 1)
+    live._appels_jooble_jour = 1
+
+    assert live.rechercher("data", contrat="stage", ville="Paris", limite=8) is not None
+    assert compteur["post"] == 1
+    assert live._appels_jooble_jour == 1
+    assert live._jour_jooble == datetime.now(UTC).date()
+
+    assert live.rechercher("python", contrat="stage", ville="Paris", limite=8) is None
+    assert compteur["post"] == 1
+    assert live._appels_jooble_jour == 1
+
+
+def test_jooble_plafond_ne_compte_pas_lba(monkeypatch: pytest.MonkeyPatch) -> None:
+    compteur = {"get": 0, "post": 0}
+
+    def faux_get(url, **kwargs):
+        compteur["get"] += 1
+        return FakeResponse({"jobs": [_job("lba-1", "Data Analyst", "Acme", "Paris")]})
+
+    monkeypatch.setattr(live_mod.httpx, "get", faux_get)
+    monkeypatch.setattr(live_mod.httpx, "post", _faux_post_jooble(compteur))
+    settings_live = _settings_jooble()
+    settings_live.la_bonne_alternance_api_key = "cle-lba"
+    live = RechercheOffresLive(settings=settings_live, max_appels_jooble_jour=1)
+
+    resultat = live.rechercher("data", contrat="alternance", ville="Paris", limite=8)
+    assert resultat is not None
+    assert resultat["source"] == "labonnealternance"
+    assert compteur["get"] == 1
+    assert compteur["post"] == 0
+    assert live._appels_jooble_jour == 0
+
+
 def _offres_snapshot() -> dict[str, Offre]:
     offres: dict[str, Offre] = {}
     for numero in range(1, 269):
@@ -406,7 +520,6 @@ def _executer_et_capturer(ctx_vus: dict[str, Any], tmp_path: Path) -> None:
                 etat=E.normaliser_etat(None),
                 question="Question",
                 niveau=2,
-                autoriser_excel=False,
                 ressources=_FakeRessources(),
                 racine_sortie=tmp_path,
             )

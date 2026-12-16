@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 import threading
 import time
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -130,12 +131,17 @@ class RechercheOffresLive:
         cache_ttl_negatif: float = 30.0,
         cache_max_entrees: int = 64,
         timeout: float = 8.0,
+        max_appels_jooble_jour: int = 100,
     ) -> None:
         self.settings = settings or default_settings
         self.cache_ttl = cache_ttl
         self.cache_ttl_negatif = cache_ttl_negatif
         self.cache_max_entrees = cache_max_entrees
         self.timeout = timeout
+        # Cle Jooble gratuite : 100 requetes/jour. Compteur UTC, hors cache et hors LBA.
+        self.max_appels_jooble_jour = max_appels_jooble_jour
+        self._jour_jooble = None
+        self._appels_jooble_jour = 0
         self._cache: dict[tuple[str, str, str, str, int], tuple[float, Any]] = {}
         self._lock = threading.Lock()
 
@@ -331,11 +337,25 @@ class RechercheOffresLive:
     # Jooble
     # ------------------------------------------------------------------
 
+    def _reserver_appel_jooble(self) -> bool:
+        """Réserve un appel HTTP Jooble si le plafond quotidien UTC n'est pas atteint."""
+        aujourd_hui = datetime.now(UTC).date()
+        with self._lock:
+            if self._jour_jooble != aujourd_hui:
+                self._jour_jooble = aujourd_hui
+                self._appels_jooble_jour = 0
+            if self._appels_jooble_jour >= self.max_appels_jooble_jour:
+                return False
+            self._appels_jooble_jour += 1
+            return True
+
     def _chercher_jooble(
         self, requete: str, contrat: str, ville: str, limite: int
     ) -> list[Offre] | None:
         cle_api = getattr(self.settings, "jooble_api_key", "") or ""
         if not cle_api:
+            return None
+        if not self._reserver_appel_jooble():
             return None
         try:
             source = JoobleSource(self.settings)

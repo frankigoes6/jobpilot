@@ -10,7 +10,8 @@ from typing import Any
 
 import pytest
 
-from src.agent.tools import ContexteAgent
+from src.agent.loop import SYSTEME_AGENT_SANS_SUIVI
+from src.agent.tools import OUTILS, ContexteAgent
 from src.config import ROOT, settings
 from src.levels import streaming
 from src.levels.common import SYSTEM_PROMPT, prompt_n1
@@ -587,3 +588,101 @@ def test_generateurs_independants_en_parallele(tmp_path: Path) -> None:
     assert ev2[-1]["reponse"].reponse == "Second."
     assert ctx1.client is client1
     assert ctx2.client is client2
+
+
+def _noms_outils(kwargs: dict[str, Any]) -> list[str]:
+    return [outil["function"]["name"] for outil in kwargs.get("tools") or []]
+
+
+def test_n2_sans_suivi_exclut_outils_et_prompt_et_refuse_appel(tmp_path: Path) -> None:
+    suivi = tmp_path / "suivi.xlsx"
+    shutil.copyfile(ROOT / "data" / "suivi" / "suivi_demo.xlsx", suivi)
+    avant = hashlib.sha256(suivi.read_bytes()).hexdigest()
+    ctx = _contexte(
+        tmp_path,
+        offres={"O084": _offre("O084")},
+        suivi_path=suivi,
+        confirmer=lambda _: False,
+    )
+    appels = [
+        {
+            "id": "call_lire",
+            "type": "function",
+            "function": {"name": "lire_suivi", "arguments": "{}"},
+        },
+        {
+            "id": "call_maj",
+            "type": "function",
+            "function": {
+                "name": "mettre_a_jour_suivi",
+                "arguments": json.dumps({"offre_id": "O084", "statut": "Postulé"}),
+            },
+        },
+    ]
+    client = FauxClientFlux(
+        [{"texte": "", "tool_calls": appels}, {"texte": "Terminé."}]
+    )
+    evenements = list(
+        repondre_en_flux(
+            2,
+            client,
+            "ajoute O084 au suivi",
+            ctx=ctx,
+            max_steps=4,
+            inclure_suivi=False,
+        )
+    )
+
+    noms = _noms_outils(client.appels[0]["kwargs"])
+    assert len(noms) == 7
+    assert "lire_suivi" not in noms
+    assert "mettre_a_jour_suivi" not in noms
+    assert set(noms) == {
+        "rechercher_offres",
+        "rechercher_corpus",
+        "consulter_offre",
+        "scorer_matching",
+        "rediger_lettre",
+        "verifier_lettre",
+        "adapter_cv",
+    }
+    systeme = client.appels[0]["messages"][0]["content"]
+    assert systeme == SYSTEME_AGENT_SANS_SUIVI
+    assert "suivi" not in systeme.lower()
+    assert "excel" not in systeme.lower()
+    assert "mettre_a_jour_suivi" not in systeme
+
+    # Pas de nudge de mise a jour, et les appels exclus ne sont pas executes.
+    assert len(client.appels) == 2
+    assert not any(
+        m.get("role") == "system" and "mise à jour" in m.get("content", "")
+        for m in client.appels[1]["messages"]
+    )
+    outils = [e for e in evenements if e["type"] == "outil"]
+    assert [e["nom"] for e in outils] == ["lire_suivi", "mettre_a_jour_suivi"]
+    assert [e["statut"] for e in outils] == ["erreur", "erreur"]
+    messages_outil = [
+        m for m in client.appels[1]["messages"] if m.get("role") == "tool"
+    ]
+    assert [m["tool_call_id"] for m in messages_outil] == ["call_lire", "call_maj"]
+    for message in messages_outil:
+        assert "erreur" in json.loads(message["content"])
+    reponse = evenements[-1]["reponse"]
+    assert reponse.reponse == "Terminé."
+    assert reponse.outils_appeles == []
+    assert reponse.artefacts == []
+    assert reponse.confirmation_demandee is False
+    assert hashlib.sha256(suivi.read_bytes()).hexdigest() == avant
+
+
+def test_n2_par_defaut_garde_les_neuf_outils(tmp_path: Path) -> None:
+    ctx = _contexte(tmp_path, offres={"O084": _offre("O084")})
+    client = FauxClientFlux([{"texte": "Bonjour."}])
+    evenements = list(repondre_en_flux(2, client, "Bonjour", ctx=ctx))
+    noms = _noms_outils(client.appels[0]["kwargs"])
+    assert noms == [outil["function"]["name"] for outil in OUTILS]
+    assert len(noms) == 9
+    assert "lire_suivi" in noms
+    assert "mettre_a_jour_suivi" in noms
+    assert client.appels[0]["messages"][0]["content"] == streaming.SYSTEME_AGENT
+    assert evenements[-1]["reponse"].reponse == "Bonjour."

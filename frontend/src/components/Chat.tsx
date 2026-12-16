@@ -24,7 +24,6 @@ import { Icon } from "./icons";
 import { Markdown } from "./Markdown";
 import { MetaBlock } from "./MetaBlock";
 import { ErreurEncadre, ToolTimeline } from "./ToolTimeline";
-import { Checkbox } from "./ui/checkbox";
 
 interface ChatProps {
   etat: Etat;
@@ -33,8 +32,6 @@ interface ChatProps {
   enCours: boolean;
   niveau: Niveau;
   onNiveau: (niveau: Niveau) => void;
-  autoriserExcel: boolean;
-  onAutoriserExcel: (valeur: boolean) => void;
   onEnvoyer: (question: string) => void;
   onArreter: () => void;
   composerRef: RefObject<HTMLTextAreaElement | null>;
@@ -112,8 +109,6 @@ export function Chat({
   enCours,
   niveau,
   onNiveau,
-  autoriserExcel,
-  onAutoriserExcel,
   onEnvoyer,
   onArreter,
   composerRef,
@@ -190,8 +185,7 @@ export function Chat({
                     Posez une question, par exemple : « trouve-moi des offres de data à Paris »
                   </p>
                   <p className="mt-1 max-w-md text-xs text-muted-foreground/80">
-                    L'assistant peut rechercher des offres, rédiger des lettres et mettre à jour
-                    votre suivi.
+                    L'assistant peut rechercher des offres et rédiger des lettres.
                   </p>
                 </div>
               </ThreadPrimitive.Empty>
@@ -239,15 +233,6 @@ export function Chat({
                   {NIVEAUX.find((n) => n.valeur === niveau)?.libelle ?? ""}
                 </span>
               </div>
-
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-muted-foreground">
-                <Checkbox
-                  checked={autoriserExcel}
-                  onChange={(e) => onAutoriserExcel(e.target.checked)}
-                  disabled={enCours}
-                />
-                <span>Autoriser l'écriture Excel (suivi) pour ce message</span>
-              </label>
 
               <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                 <Icon nom="file" className="h-3.5 w-3.5" />
