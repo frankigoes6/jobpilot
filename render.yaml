@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: jobpilot
+    runtime: python
+    plan: free
+    healthCheckPath: /api/health
+    buildCommand: pip install -r requirements-api.txt && cd frontend && npm ci && npm run build
+    startCommand: uvicorn src.api.server:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: OPENCODE_API_KEY
+        sync: false
+      - key: JOBPILOT_UI_USER
+        sync: false
+      - key: JOBPILOT_UI_PASSWORD
+        sync: false
+      - key: JOBPILOT_SESSION_SECRET
+        generateValue: true
+      - key: JOBPILOT_COOKIE_SECURE
+        value: "1"
