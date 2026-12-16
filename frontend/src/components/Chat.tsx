@@ -46,7 +46,9 @@ function TexteUtilisateur({ text }: { text: string }) {
 }
 
 function TexteAssistant({ text, status }: { text: string; status: { type: string } }) {
-  return <Markdown contenu={text} curseur={status.type === "running"} />;
+  const custom = useAuiState((s) => s.message?.metadata?.custom) as MessageCustom | undefined;
+  const offres = custom?.extras ? (custom.extras.offres ?? undefined) : undefined;
+  return <Markdown contenu={text} curseur={status.type === "running"} offres={offres} />;
 }
 
 const COMPOSANTS_UTILISATEUR = { Text: TexteUtilisateur };

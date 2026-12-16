@@ -1,4 +1,4 @@
-import type { Meta, SourceItem, FichierArtefact } from "./types";
+import type { Meta, OffreSource, SourceItem, FichierArtefact } from "./types";
 
 function nombreFr(valeur: number): string {
   const entier = Math.round(Number.isFinite(valeur) ? valeur : 0);
@@ -46,6 +46,13 @@ export function filtrerSources(meta: Meta | null | undefined): SourceItem[] {
   return meta.sources
     .filter((s) => s && typeof s.id === "string")
     .map((s) => ({ id: s.id, extrait: typeof s.extrait === "string" ? s.extrait : "" }));
+}
+
+export function filtrerOffres(meta: Meta | null | undefined): OffreSource[] {
+  if (!meta || !Array.isArray(meta.offres)) return [];
+  return meta.offres.filter(
+    (o): o is OffreSource => !!o && typeof o.code === "string" && o.code.length > 0,
+  );
 }
 
 export function filtrerOutils(meta: Meta | null | undefined): string[] {

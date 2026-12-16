@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   filtrerArtefacts,
   filtrerFichiers,
+  filtrerOffres,
   filtrerOutils,
   filtrerSources,
   formatCoutUsd,
@@ -66,5 +67,50 @@ describe("formatage meta / footer", () => {
     expect(meta.abstention).toBe(true);
     expect(meta.confirmation_demandee).toBe(false);
     expect(meta.erreur).toBe("boom");
+  });
+
+  it("filtre et normalise les offres citées, en refusant les URLs non http/https", () => {
+    const meta = normaliserMeta({
+      offres: [
+        {
+          code: " O084 ",
+          titre: "Data Analyst",
+          entreprise: "Acme",
+          ville: "Paris",
+          contrat: "CDI",
+          url: "https://example.com/o/84",
+          source: "france_travail",
+          source_label: "France Travail",
+          description: "desc",
+        },
+        {
+          code: "O085",
+          titre: "Dev",
+          url: "javascript:alert(1)",
+        },
+        { code: "O086", titre: "Autre", url: "data:text/html,x" },
+        { code: "", titre: "Sans code" },
+        { code: 42 },
+        null,
+        "pas un objet",
+      ],
+    });
+    expect(filtrerOffres(meta)).toHaveLength(3);
+    const parCode = Object.fromEntries(filtrerOffres(meta).map((o) => [o.code, o]));
+    expect(parCode.O084).toEqual({
+      code: "O084",
+      titre: "Data Analyst",
+      entreprise: "Acme",
+      ville: "Paris",
+      contrat: "CDI",
+      url: "https://example.com/o/84",
+      source: "france_travail",
+      source_label: "France Travail",
+      description: "desc",
+    });
+    expect(parCode.O085.url).toBe("");
+    expect(parCode.O086.url).toBe("");
+    expect(filtrerOffres(metaVide())).toEqual([]);
+    expect(filtrerOffres(null)).toEqual([]);
   });
 });

@@ -25,13 +25,21 @@ export interface Etat {
   compteur: number;
 }
 
+export interface ConversationServeur {
+  id: string;
+  titre: string;
+  updated_at: number;
+  conversation: Conversation;
+  metas: MetasConv;
+}
+
 export type Niveau = 0 | 1 | 2 | 3;
 
 export const NIVEAUX: { valeur: Niveau; libelle: string }[] = [
-  { valeur: 0, libelle: "N0 — LLM seul" },
-  { valeur: 1, libelle: "N1 — RAG" },
-  { valeur: 2, libelle: "N2 — Agent outils" },
-  { valeur: 3, libelle: "N3 — Agent + critique" },
+  { valeur: 0, libelle: "N0 : LLM seul" },
+  { valeur: 1, libelle: "N1 : RAG" },
+  { valeur: 2, libelle: "N2 : Agent outils" },
+  { valeur: 3, libelle: "N3 : Agent + critique" },
 ];
 
 export interface SourceItem {
@@ -45,8 +53,21 @@ export interface FichierArtefact {
   url: string;
 }
 
+export interface OffreSource {
+  code: string;
+  titre: string;
+  entreprise: string;
+  ville: string;
+  contrat: string;
+  url: string;
+  source: string;
+  source_label: string;
+  description: string;
+}
+
 export interface Meta {
   sources: SourceItem[];
+  offres: OffreSource[];
   outils: string[];
   artefacts: string[];
   fichiers: FichierArtefact[];

@@ -11,6 +11,7 @@ import type {
   Metas,
   MetasConv,
   Niveau,
+  OffreSource,
   OutilStatut,
   Role,
   Theme,
@@ -244,6 +245,7 @@ export function appliquerEtape(etapes: Etape[], ev: Etape): Etape[] {
 export function metaVide(): Meta {
   return {
     sources: [],
+    offres: [],
     outils: [],
     artefacts: [],
     fichiers: [],
@@ -275,6 +277,31 @@ export function normaliserMeta(brut: unknown): Meta {
         }))
         .filter((s) => s.id.length > 0 || s.extrait.length > 0)
     : [];
+  const vues = new Set<string>();
+  const offres: OffreSource[] = [];
+  if (Array.isArray(brut.offres)) {
+    for (const o of brut.offres) {
+      if (offres.length >= 50) break;
+      if (!estObjet(o)) continue;
+      const code = typeof o.code === "string" ? o.code.trim() : "";
+      if (!code || vues.has(code)) continue;
+      vues.add(code);
+      const urlBrute = typeof o.url === "string" ? o.url.trim() : "";
+      const url = /^https?:\/\//i.test(urlBrute) ? urlBrute : "";
+      const texte = (v: unknown) => (typeof v === "string" ? v : "");
+      offres.push({
+        code,
+        titre: texte(o.titre),
+        entreprise: texte(o.entreprise),
+        ville: texte(o.ville),
+        contrat: texte(o.contrat),
+        url,
+        source: texte(o.source),
+        source_label: texte(o.source_label),
+        description: texte(o.description),
+      });
+    }
+  }
   const outils = Array.isArray(brut.outils)
     ? brut.outils.filter((o): o is string => typeof o === "string")
     : [];
@@ -298,6 +325,7 @@ export function normaliserMeta(brut: unknown): Meta {
       : base.niveau;
   return {
     sources,
+    offres,
     outils,
     artefacts,
     fichiers,

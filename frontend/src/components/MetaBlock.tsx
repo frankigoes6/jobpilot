@@ -1,6 +1,7 @@
 import {
   filtrerArtefacts,
   filtrerFichiers,
+  filtrerOffres,
   filtrerOutils,
   filtrerSources,
   formatFooter,
@@ -8,10 +9,13 @@ import {
 } from "../lib/format";
 import type { MetaStockee } from "../lib/types";
 import { Icon } from "./icons";
+import { OffreBadge } from "./OffreBadge";
 import { Badge } from "./ui/badge";
 
 export function MetaBlock({ meta }: { meta: MetaStockee }) {
   const sources = filtrerSources(meta);
+  const offres = filtrerOffres(meta);
+  const totalSources = sources.length + offres.length;
   const outils = filtrerOutils(meta);
   const fichiers = filtrerFichiers(meta);
   const artefacts = filtrerArtefacts(meta);
@@ -36,24 +40,51 @@ export function MetaBlock({ meta }: { meta: MetaStockee }) {
         ) : null}
       </div>
 
-      {sources.length > 0 ? (
+      {totalSources > 0 ? (
         <details className="group rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
             <Icon nom="chevron" className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
-            Sources ({sources.length})
+            Sources ({totalSources})
           </summary>
-          <ul className="mt-2 space-y-1.5">
-            {sources.map((source, i) => (
-              <li key={`${source.id}-${i}`} className="flex items-start gap-2">
-                <Badge variant="outline" className="shrink-0 font-mono">
-                  {source.id}
-                </Badge>
-                <span className="min-w-0 leading-5" title={source.extrait}>
-                  {tronquer(source.extrait, 220)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {sources.length > 0 ? (
+            <ul className="mt-2 space-y-1.5">
+              {sources.map((source, i) => (
+                <li key={`${source.id}-${i}`} className="flex items-start gap-2">
+                  <Badge variant="outline" className="shrink-0 font-mono">
+                    {source.id}
+                  </Badge>
+                  <span className="min-w-0 leading-5" title={source.extrait}>
+                    {tronquer(source.extrait, 220)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {offres.length > 0 ? (
+            <div className={sources.length > 0 ? "mt-3 space-y-1.5" : "mt-2 space-y-1.5"}>
+              <p className="text-[11px] font-medium text-muted-foreground">
+                Offres citées ({offres.length})
+              </p>
+              <ul className="space-y-1.5">
+                {offres.map((offre, i) => (
+                  <li
+                    key={`${offre.code}-${i}`}
+                    className="flex flex-wrap items-center gap-x-2 gap-y-1"
+                  >
+                    <OffreBadge code={offre.code} offre={offre} className="shrink-0" />
+                    <span className="min-w-0 leading-5 text-foreground/90" title={offre.description || undefined}>
+                      {offre.titre || offre.code}
+                    </span>
+                    {offre.entreprise || offre.source_label ? (
+                      <span className="min-w-0 leading-5">
+                        {[offre.entreprise, offre.source_label].filter(Boolean).join(" · ")}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </details>
       ) : (
         <p className="text-[11px] text-muted-foreground/70">Aucune source</p>

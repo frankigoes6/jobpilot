@@ -104,6 +104,9 @@
 .markdown a {
   @apply font-medium underline underline-offset-2;
 }
+.markdown a.offre-badge {
+  text-decoration: none;
+}
 .markdown strong {
   @apply font-semibold;
 }

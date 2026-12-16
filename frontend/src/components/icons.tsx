@@ -19,7 +19,9 @@ type Nom =
   | "chevron"
   | "refresh"
   | "spinner"
-  | "sparkles";
+  | "sparkles"
+  | "sidebar"
+  | "externe";
 
 const chemins: Record<Nom, ReactNode> = {
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
@@ -66,6 +68,19 @@ const chemins: Record<Nom, ReactNode> = {
   refresh: <path d="M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5" />,
   spinner: <path d="M21 12a9 9 0 1 1-6.2-8.6" />,
   sparkles: <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />,
+  sidebar: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+    </>
+  ),
+  externe: (
+    <>
+      <path d="M14 4h6v6" />
+      <path d="M20 4 11 13" />
+      <path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />
+    </>
+  ),
 };
 
 export function Icon({

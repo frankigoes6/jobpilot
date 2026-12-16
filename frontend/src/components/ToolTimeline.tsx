@@ -50,7 +50,7 @@ export function ToolTimeline({ etapes, running = false }: { etapes: Etape[]; run
             </span>
             <span className="leading-5">
               <span className="font-medium text-foreground/85">{etape.nom}</span>
-              {etape.resume ? <span> — {etape.resume}</span> : null}
+              {etape.resume ? <span> : {etape.resume}</span> : null}
               {etape.statut === "refus" ? <span className="sr-only"> (refusé)</span> : null}
               {etape.statut === "erreur" ? <span className="sr-only"> (erreur)</span> : null}
               {etape.statut === "debut" ? <span className="sr-only"> (en cours)</span> : null}

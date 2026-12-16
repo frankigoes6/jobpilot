@@ -1,5 +1,5 @@
 import { SSEParser, parseEvenement, type SSEEvent } from "./sse";
-import type { Etat, Niveau } from "./types";
+import type { Conversation, ConversationServeur, Etat, MetasConv, Niveau } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -101,6 +101,37 @@ export function extraireCv(fichier: File): Promise<{ nom: string; markdown: stri
 
 export function resetSuivi(): Promise<{ ok: boolean }> {
   return requete<{ ok: boolean }>("/api/suivi/reset", { method: "POST" });
+}
+
+export interface ReponseConversations {
+  backend: "turso" | "local";
+  persistant: boolean;
+  conversations: ConversationServeur[];
+}
+
+export function listerConversations(): Promise<ReponseConversations> {
+  return requete<ReponseConversations>("/api/conversations");
+}
+
+export function enregistrerConversation(
+  id: string,
+  conversation: Conversation,
+  metas: MetasConv,
+): Promise<{ ok: boolean; id: string; updated_at: number }> {
+  return requete<{ ok: boolean; id: string; updated_at: number }>(
+    `/api/conversations/${encodeURIComponent(id)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversation, metas }),
+    },
+  );
+}
+
+export function supprimerConversationServeur(id: string): Promise<{ ok: boolean }> {
+  return requete<{ ok: boolean }>(`/api/conversations/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }
 
 export interface ChatRequest {

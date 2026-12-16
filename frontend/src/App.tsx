@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, estAbandon, getMe, logout, streamChat } from "./lib/api";
+import {
+  ApiError,
+  enregistrerConversation,
+  estAbandon,
+  getMe,
+  listerConversations,
+  logout,
+  streamChat,
+  supprimerConversationServeur,
+} from "./lib/api";
 import {
   ajouterMessage,
   appliquerEtape,
@@ -20,6 +29,13 @@ import {
   supprimerConversation,
   supprimerMetasConv,
 } from "./lib/store";
+import { lireSidebarRepliee, sauvegarderSidebarRepliee } from "./lib/sidebar";
+import {
+  calculerDiffSync,
+  clePayloadSync,
+  conversationsEnvoyables,
+  depuisServeur,
+} from "./lib/sync";
 import type {
   ConversationCv,
   Etat,
@@ -54,9 +70,22 @@ export default function App() {
   const [auth, setAuth] = useState<Auth>({ phase: "chargement" });
   const [menuOuvert, setMenuOuvert] = useState(false);
   const [focusSignal, setFocusSignal] = useState(0);
+  const [sidebarRepliee, setSidebarRepliee] = useState(() => lireSidebarRepliee());
+  const [modeSync, setModeSync] = useState<"local" | "serveur">("local");
 
   const etatRef = useRef(etat);
   etatRef.current = etat;
+  const metasRef = useRef(metas);
+  metasRef.current = metas;
+  const syncGenRef = useRef(0);
+  const syncRef = useRef({
+    prete: false,
+    serveur: false,
+    derniers: {} as Record<string, string>,
+    enCours: false,
+    aRefaire: false,
+  });
+  const enCours = live !== null;
   const liveRef = useRef<Live | null>(null);
   const niveauRef = useRef(niveau);
   niveauRef.current = niveau;
@@ -136,6 +165,197 @@ export default function App() {
     liveRef.current = next;
     setLiveState(next);
   }, []);
+
+  const sessionExpiree = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    majLive(() => null);
+    setAuth({ phase: "login", erreur: MESSAGE_SESSION_EXPIREE });
+  }, [majLive]);
+
+  const lancerSync = useCallback(async () => {
+    const s = syncRef.current;
+    if (!s.prete || !s.serveur) return;
+    if (s.enCours) {
+      s.aRefaire = true;
+      return;
+    }
+    s.enCours = true;
+    const gen = syncGenRef.current;
+    try {
+      const diff = calculerDiffSync(etatRef.current, metasRef.current, s.derniers);
+      for (const put of diff.puts) {
+        if (gen !== syncGenRef.current) return;
+        try {
+          await enregistrerConversation(put.id, put.payload.conversation, put.payload.metas);
+          if (gen !== syncGenRef.current) return;
+          s.derniers[put.id] = put.cle;
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 401) {
+            sessionExpiree();
+            return;
+          }
+          // échec ponctuel : retenté au prochain changement
+        }
+      }
+      for (const id of diff.suppressions) {
+        if (gen !== syncGenRef.current) return;
+        try {
+          await supprimerConversationServeur(id);
+          if (gen !== syncGenRef.current) return;
+          delete s.derniers[id];
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 401) {
+            sessionExpiree();
+            return;
+          }
+        }
+      }
+    } finally {
+      s.enCours = false;
+      if (s.aRefaire && gen === syncGenRef.current) {
+        s.aRefaire = false;
+        void lancerSync();
+      }
+    }
+  }, [sessionExpiree]);
+
+  // Chargement initial depuis le serveur partagé (après auth), avec repli local.
+  useEffect(() => {
+    if (auth.phase !== "app") {
+      syncGenRef.current += 1;
+      syncRef.current = {
+        prete: false,
+        serveur: false,
+        derniers: {},
+        enCours: false,
+        aRefaire: false,
+      };
+      setModeSync("local");
+      return undefined;
+    }
+    let vivant = true;
+    const gen = ++syncGenRef.current;
+    syncRef.current = {
+      prete: false,
+      serveur: false,
+      derniers: {},
+      enCours: false,
+      aRefaire: false,
+    };
+    setModeSync("local");
+
+    const initialiser = async () => {
+      try {
+        const res = await listerConversations();
+        if (!vivant || gen !== syncGenRef.current) return;
+        const records = Array.isArray(res?.conversations) ? res.conversations : [];
+        const etatLocal = etatRef.current;
+        const metasLocal = metasRef.current;
+        if (records.length > 0) {
+          const fusion = depuisServeur(etatLocal, metasLocal, records);
+          if (fusion) {
+            if (fusion.change) {
+              etatRef.current = fusion.etat;
+              metasRef.current = fusion.metas;
+              setEtat(fusion.etat);
+              setMetas(fusion.metas);
+            }
+            syncRef.current.derniers = fusion.derniers;
+          }
+        } else {
+          // Migration initiale : pousser les conversations locales utiles.
+          for (const conv of conversationsEnvoyables(etatLocal)) {
+            if (!vivant || gen !== syncGenRef.current) return;
+            const metasConv = metasLocal[conv.id] ?? {};
+            try {
+              await enregistrerConversation(conv.id, conv, metasConv);
+              if (!vivant || gen !== syncGenRef.current) return;
+              syncRef.current.derniers[conv.id] = clePayloadSync(conv, metasConv);
+            } catch (err) {
+              if (err instanceof ApiError && err.status === 401) {
+                if (vivant && gen === syncGenRef.current) sessionExpiree();
+                return;
+              }
+            }
+          }
+        }
+        if (!vivant || gen !== syncGenRef.current) return;
+        syncRef.current.prete = true;
+        syncRef.current.serveur = true;
+        setModeSync("serveur");
+      } catch (err) {
+        if (!vivant || gen !== syncGenRef.current) return;
+        if (err instanceof ApiError && err.status === 401) {
+          sessionExpiree();
+          return;
+        }
+        syncRef.current.prete = true;
+        syncRef.current.serveur = false;
+        setModeSync("local");
+      }
+    };
+    void initialiser();
+    return () => {
+      vivant = false;
+    };
+  }, [auth.phase, sessionExpiree]);
+
+  // Synchronisation debouncée des conversations utiles vers le serveur.
+  useEffect(() => {
+    if (auth.phase !== "app" || modeSync !== "serveur" || enCours) return undefined;
+    const s = syncRef.current;
+    if (!s.prete || !s.serveur) return undefined;
+    const minuteur = window.setTimeout(() => {
+      void lancerSync();
+    }, 800);
+    return () => window.clearTimeout(minuteur);
+  }, [etat, metas, auth.phase, modeSync, enCours, lancerSync]);
+
+  // Rafraîchissement partagé au retour de focus (sans casser un stream ni des modifs locales en attente).
+  useEffect(() => {
+    if (auth.phase !== "app") return undefined;
+    const rafraichir = async () => {
+      const s = syncRef.current;
+      if (!s.prete || !s.serveur || s.enCours) return;
+      if (liveRef.current !== null) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      const gen = syncGenRef.current;
+      try {
+        const res = await listerConversations();
+        if (gen !== syncGenRef.current || liveRef.current !== null) return;
+        const records = Array.isArray(res?.conversations) ? res.conversations : [];
+        if (records.length === 0) return;
+        const etatLocal = etatRef.current;
+        const metasLocal = metasRef.current;
+        const diffLocal = calculerDiffSync(etatLocal, metasLocal, s.derniers);
+        if (diffLocal.puts.length > 0 || diffLocal.suppressions.length > 0) return;
+        const fusion = depuisServeur(etatLocal, metasLocal, records);
+        if (!fusion || !fusion.change) return;
+        etatRef.current = fusion.etat;
+        metasRef.current = fusion.metas;
+        s.derniers = fusion.derniers;
+        setEtat(fusion.etat);
+        setMetas(fusion.metas);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401 && gen === syncGenRef.current) {
+          sessionExpiree();
+        }
+      }
+    };
+    const surFocus = () => {
+      void rafraichir();
+    };
+    const surVisibilite = () => {
+      if (document.visibilityState === "visible") void rafraichir();
+    };
+    window.addEventListener("focus", surFocus);
+    document.addEventListener("visibilitychange", surVisibilite);
+    return () => {
+      window.removeEventListener("focus", surFocus);
+      document.removeEventListener("visibilitychange", surVisibilite);
+    };
+  }, [auth.phase, sessionExpiree]);
 
   const finaliserErreur = useCallback(
     (convId: string, message: string, partiel: string, etapes: Etape[]) => {
@@ -316,13 +536,6 @@ export default function App() {
     abortRef.current?.abort();
   }, []);
 
-  const sessionExpiree = useCallback(() => {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    majLive(() => null);
-    setAuth({ phase: "login", erreur: MESSAGE_SESSION_EXPIREE });
-  }, [majLive]);
-
   const nouvelleConversation = useCallback(() => {
     majEtat((e) => creerConversation(e));
     setMenuOuvert(false);
@@ -373,6 +586,13 @@ export default function App() {
     const sombreActuel = document.documentElement.classList.contains("dark");
     setTheme(sombreActuel ? "light" : "dark");
   };
+  const basculerSidebar = () => {
+    setSidebarRepliee((valeur) => {
+      const suivante = !valeur;
+      sauvegarderSidebarRepliee(suivante);
+      return suivante;
+    });
+  };
   const sombre =
     theme !== null
       ? theme === "dark"
@@ -404,7 +624,6 @@ export default function App() {
   }
 
   const titre = etat.conversations[etat.active_id]?.titre ?? "JobPilot";
-  const enCours = live !== null;
 
   return (
     <div className="flex h-full min-h-0 overflow-hidden bg-background">
@@ -421,6 +640,9 @@ export default function App() {
         authRequired={auth.authRequired}
         utilisateur={auth.user}
         onDeconnexion={() => void deconnexion()}
+        repliee={sidebarRepliee}
+        onToggleRepliee={basculerSidebar}
+        syncServeur={modeSync === "serveur"}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-2 md:px-4">
@@ -433,6 +655,20 @@ export default function App() {
           >
             <Icon nom="menu" />
           </Button>
+          {sidebarRepliee ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="hidden md:inline-flex"
+              aria-label="Afficher la barre latérale"
+              title="Afficher la barre latérale"
+              aria-expanded={false}
+              aria-controls="jobpilot-sidebar"
+              onClick={basculerSidebar}
+            >
+              <Icon nom="sidebar" />
+            </Button>
+          ) : null}
           <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{titre}</h1>
           <Button
             variant="ghost"

@@ -5,6 +5,7 @@ import { extraitApercu } from "../lib/format";
 import { validerFichierCv } from "../lib/store";
 import type { ConversationCv, Etat } from "../lib/types";
 import { Icon } from "./icons";
+import { Logo } from "./Logo";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 
@@ -21,6 +22,9 @@ interface SidebarProps {
   authRequired: boolean;
   utilisateur: string | null;
   onDeconnexion: () => void;
+  repliee: boolean;
+  onToggleRepliee: () => void;
+  syncServeur: boolean;
 }
 
 export function Sidebar({
@@ -36,6 +40,9 @@ export function Sidebar({
   authRequired,
   utilisateur,
   onDeconnexion,
+  repliee,
+  onToggleRepliee,
+  syncServeur,
 }: SidebarProps) {
   const [survolCv, setSurvolCv] = useState(false);
   const [chargementCv, setChargementCv] = useState(false);
@@ -125,28 +132,46 @@ export function Sidebar({
         />
       ) : null}
       <aside
+        id="jobpilot-sidebar"
         aria-label="Barre latérale"
+        inert={repliee && !ouvertMobile ? true : undefined}
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-[300px] max-w-[85vw] flex-col border-r border-border bg-background shadow-xl transition-transform duration-200 md:static md:z-auto md:w-[280px] md:max-w-none md:shrink-0 md:translate-x-0 md:bg-muted/30 md:shadow-none",
-          ouvertMobile ? "translate-x-0" : "-translate-x-full max-md:invisible md:visible",
+          "fixed inset-y-0 left-0 z-40 flex w-[300px] max-w-[85vw] flex-col border-r border-border bg-background shadow-xl transition-all duration-200 md:static md:z-auto md:max-w-none md:shrink-0 md:translate-x-0 md:overflow-hidden md:bg-muted/30 md:shadow-none",
+          repliee ? "md:w-0 md:invisible md:opacity-0" : "md:w-[280px] md:opacity-100",
+          ouvertMobile ? "translate-x-0" : "-translate-x-full max-md:invisible",
         )}
       >
+        <div className="flex min-h-0 min-w-[280px] flex-1 flex-col">
         <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Icon nom="sparkles" className="h-4 w-4" />
+              <Logo className="h-4 w-4" />
             </div>
             <span className="text-base font-semibold tracking-tight">JobPilot</span>
           </div>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="md:hidden"
-            onClick={onFermerMobile}
-            aria-label="Fermer le menu"
-          >
-            <Icon nom="x" />
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="hidden md:inline-flex"
+              onClick={onToggleRepliee}
+              aria-label="Replier la barre latérale"
+              title="Replier la barre latérale"
+              aria-expanded={!repliee}
+              aria-controls="jobpilot-sidebar"
+            >
+              <Icon nom="sidebar" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="md:hidden"
+              onClick={onFermerMobile}
+              aria-label="Fermer le menu"
+            >
+              <Icon nom="x" />
+            </Button>
+          </div>
         </div>
 
         <div className="px-4 pb-3 pt-1">
@@ -322,8 +347,10 @@ export function Sidebar({
 
         <div className="space-y-2 border-t border-border px-4 py-3">
           <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            <Icon nom="file" className="h-3 w-3 shrink-0" />
-            Données stockées dans votre navigateur
+            <Icon nom={syncServeur ? "check" : "file"} className="h-3 w-3 shrink-0" />
+            {syncServeur
+              ? "Conversations synchronisées (espace partagé)"
+              : "Données stockées dans votre navigateur (mode local)"}
           </p>
           {authRequired ? (
             <div className="flex items-center justify-between gap-2">
@@ -336,6 +363,7 @@ export function Sidebar({
               </Button>
             </div>
           ) : null}
+        </div>
         </div>
       </aside>
     </>

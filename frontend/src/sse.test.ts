@@ -23,13 +23,13 @@ describe("SSEParser", () => {
   });
 
   it("gère un caractère UTF-8 multibyte coupé entre deux chunks binaires", () => {
-    const source = 'event: token\ndata: {"texte":"échec — 中文 ✓"}\n\n';
+    const source = 'event: token\ndata: {"texte":"échec : 中文 ✓"}\n\n';
     const octets = new TextEncoder().encode(source);
     const coupure = octets.indexOf(0xc3) + 1; // au milieu du "é"
     const parser = new SSEParser();
     const events = tousLesChunks(parser, [octets.slice(0, coupure), octets.slice(coupure)]);
     expect(events).toHaveLength(1);
-    expect(JSON.parse(events[0].data)).toEqual({ texte: "échec — 中文 ✓" });
+    expect(JSON.parse(events[0].data)).toEqual({ texte: "échec : 中文 ✓" });
   });
 
   it("tolère les fins de ligne CRLF, y compris quand \\r et \\n sont dans deux chunks", () => {
