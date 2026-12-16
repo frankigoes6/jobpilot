@@ -8,7 +8,7 @@ services:
     startCommand: uvicorn src.api.server:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: PYTHON_VERSION
-        value: 3.11.9
+        value: "3.12.8"
       - key: NODE_VERSION
         value: 22.14.0
       - key: OPENCODE_API_KEY

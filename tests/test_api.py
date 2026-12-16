@@ -565,7 +565,7 @@ def test_render_yaml_valide_et_sans_secret_en_clair() -> None:
     assert service["healthCheckPath"] == "/api/health"
     assert service["runtime"] == "python"
     cles = {entree["key"]: entree for entree in service["envVars"]}
-    assert cles["PYTHON_VERSION"]["value"] == "3.11.9"
+    assert cles["PYTHON_VERSION"]["value"] == "3.12.8"
     assert cles["NODE_VERSION"]["value"]
     assert cles["OPENCODE_API_KEY"]["sync"] is False
     assert cles["JOBPILOT_UI_USER"]["sync"] is False

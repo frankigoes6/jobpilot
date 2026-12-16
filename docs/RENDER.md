@@ -24,7 +24,7 @@ Créer un **Web Service** Python (plan Free) avec :
 - Build Command : `pip install -r requirements-api.txt && cd frontend && npm ci && npm run build`
 - Start Command : `uvicorn src.api.server:app --host 0.0.0.0 --port $PORT`
 - Health Check Path : `/api/health`
-- Variables : `PYTHON_VERSION=3.11.9`, `NODE_VERSION=22.14.0`, `OPENCODE_API_KEY`, `JOBPILOT_UI_USER`, `JOBPILOT_UI_PASSWORD`, `JOBPILOT_SESSION_SECRET`.
+- Variables : `PYTHON_VERSION=3.12.8`, `NODE_VERSION=22.14.0`, `OPENCODE_API_KEY`, `JOBPILOT_UI_USER`, `JOBPILOT_UI_PASSWORD`, `JOBPILOT_SESSION_SECRET`.
 
 ## Après déploiement
 
