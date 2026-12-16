@@ -87,7 +87,7 @@ uv run uvicorn src.api.server:app --port 8000
 Ouvrir <http://127.0.0.1:8000>. Tests :
 
 ```bash
-uv run pytest -q                              # 175 tests backend
+uv run pytest -q                              # 179 tests backend
 uv run ruff check src eval scripts tests
 cd frontend
 npm test                                      # 8 fichiers, 50 tests

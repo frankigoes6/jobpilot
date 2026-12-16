@@ -14,7 +14,7 @@ les limites restantes.
   `src/levels/`.
 - **Évaluation** : jeu gelé v7 de 40 cas, inchangé ; `eval/eval.py` reste hors live et
   recalcule tous les chiffres depuis les CSV de `results/`.
-- **Tests** : `uv run pytest -q` donne **175 passed** ; `uv run ruff check src eval
+- **Tests** : `uv run pytest -q` donne **179 passed** ; `uv run ruff check src eval
   scripts tests` est propre ; `cd frontend; npm test` donne **8 fichiers / 50 tests
   passés** ; `npm run build` passe (typecheck TypeScript + build Vite).
 - **Dépôt** : public sur <https://github.com/frankigoes6/jobpilot>, branche `main`.
