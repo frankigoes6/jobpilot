@@ -1,6 +1,6 @@
 # Publication et workflow GitHub
 
-**État au 16/12/2026** : le dépôt est **public** sur
+**État au 17/12/2026** : le dépôt est **public** sur
 <https://github.com/frankigoes6/jobpilot> (branche `main`, 169 fichiers suivis).
 `origin` pointe sur `https://github.com/frankigoes6/jobpilot`, et `main` suit
 `origin/main`. Render déploie cette branche via `render.yaml`

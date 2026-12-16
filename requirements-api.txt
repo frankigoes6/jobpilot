@@ -1,4 +1,4 @@
-# Dépendances runtime du serveur API (sans gradio) — Render / prod
+# Dépendances runtime du serveur API — Render / prod
 fastapi==0.168.1
 uvicorn==0.57.0
 python-multipart==0.0.34
