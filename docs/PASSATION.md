@@ -14,7 +14,7 @@ les limites restantes.
   `src/levels/`.
 - **Évaluation** : jeu gelé v7 de 40 cas, inchangé ; `eval/eval.py` reste hors live et
   recalcule tous les chiffres depuis les CSV de `results/`.
-- **Tests** : `uv run pytest -q` donne **179 passed** ; `uv run ruff check src eval
+- **Tests** : `uv run pytest -q` donne **155 passed** ; `uv run ruff check src eval
   scripts tests` est propre ; `cd frontend; npm test` donne **8 fichiers / 50 tests
   passés** ; `npm run build` passe (typecheck TypeScript + build Vite).
 - **Dépôt** : public sur <https://github.com/frankigoes6/jobpilot>, branche `main`.
@@ -22,8 +22,7 @@ les limites restantes.
 ## 2. Ce qui a été ajouté depuis la passation initiale
 
 1. **Nouvelle interface web** FastAPI + React/assistant-ui à la place de l'ancienne
-   interface de démonstration (les anciennes sources restent dans le dépôt mais ne sont
-   plus le chemin d'exécution).
+   interface de démonstration, retirée du dépôt.
 2. **Streaming SSE** token par token pour N0 à N3 avec étapes d'outils, sources,
    artefacts, coût et tokens dans le pied de réponse.
 3. **Sidebar conversations** avec repli mémorisé, suppression et « Nouvelle
@@ -137,8 +136,6 @@ uv run python scripts/revue_lettres.py --generer --verifier
   mesurée par l'évaluation officielle.
 - **Frontend** : les tests couvrent la logique (store, SSE, sync, formatage, sidebar,
   offres, Markdown, aperçu) mais pas un parcours navigateur de bout en bout.
-- Les anciennes sources de l'interface de démonstration et leurs tests restent dans le
-  dépôt ; ils ne font pas partie du déploiement Render.
 
 ## 7. Variables et secrets
 

@@ -1,7 +1,7 @@
 # Publication et workflow GitHub
 
 **État au 16/12/2026** : le dépôt est **public** sur
-<https://github.com/frankigoes6/jobpilot> (branche `main`, 187 fichiers suivis).
+<https://github.com/frankigoes6/jobpilot> (branche `main`, 169 fichiers suivis).
 `origin` pointe sur `https://github.com/frankigoes6/jobpilot`, et `main` suit
 `origin/main`. Render déploie cette branche via `render.yaml`
 (voir [`RENDER.md`](RENDER.md)).
@@ -87,7 +87,7 @@ uv run uvicorn src.api.server:app --port 8000
 Ouvrir <http://127.0.0.1:8000>. Tests :
 
 ```bash
-uv run pytest -q                              # 179 tests backend
+uv run pytest -q                              # 155 tests backend
 uv run ruff check src eval scripts tests
 cd frontend
 npm test                                      # 8 fichiers, 50 tests
@@ -119,5 +119,5 @@ git status
 | `remote origin already exists` | remote déjà configuré | `git remote set-url origin https://github.com/frankigoes6/jobpilot` |
 | `GH013` / secret détecté | un secret a été commité | retirer le secret, réécrire l'historique, régénérer la clé |
 
-Le dépôt étant déjà créé et poussé, la création initiale via l'interface GitHub ou
-`scripts/publier_github.sh` n'est utile qu'en cas de recréation complète.
+Le dépôt étant déjà créé et poussé, une recréation complète via l'interface GitHub
+n'est utile qu'en cas de perte du dépôt.
