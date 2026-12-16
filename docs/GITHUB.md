@@ -1,84 +1,122 @@
-# Publication sur GitHub
+# Publication et workflow GitHub
 
-**État au 15/12/2026** : le dépôt est **publié** sur
-<https://github.com/frankigoes6/jobpilot> (public, branche `main`, 93 fichiers).
-`origin` pointe sur `git@github.com:frankigoes6/jobpilot.git` et `main` suit `origin/main`.
-Pour republier après un nouveau commit : `git push origin main`.
+**État au 16/12/2026** : le dépôt est **public** sur
+<https://github.com/frankigoes6/jobpilot> (branche `main`, 187 fichiers suivis).
+`origin` pointe sur `https://github.com/frankigoes6/jobpilot`, et `main` suit
+`origin/main`. Render déploie cette branche via `render.yaml`
+(voir [`RENDER.md`](RENDER.md)).
 
-Les sections ci-dessous gardent la procédure de création, utile si le dépôt devait
-être recréé un jour (`gh` n'est pas installé sur la machine, la clé SSH est authentifiée
-pour `frankigoes6`).
+## Workflow courant
 
----
-
-## Option A — interface web (la plus simple)
-
-1. Ouvrir <https://github.com/new>.
-2. Nom : `jobpilot` · Visibilité : **Private** (ou Public selon le choix du porteur).
-3. **Ne rien initialiser** (pas de README, pas de `.gitignore`, pas de licence).
-4. Cliquer sur **Create repository**.
-5. Dans le terminal :
-
-```bash
-cd "/Users/frank/Desktop/ing5/Gen IA/Projet"
-git remote add origin git@github.com:frankigoes6/jobpilot.git
-git push -u origin main
+```powershell
+git status
+git add <fichiers>
+git commit -m "<message impératif court>"
+git push origin main
 ```
 
----
+Avant chaque commit :
 
-## Option B — token + script (automatique)
-
-1. Créer un token *fine-grained* sur <https://github.com/settings/tokens> avec :
-   - **Repository access** : au moins la création de dépôt (ou « All repositories ») ;
-   - **Permissions** : `Administration` → *Read and write* (fine-grained),
-     ou scope `repo` pour un token classic.
-2. Lancer, **sans mettre le token dans un fichier** :
-
-```bash
-cd "/Users/frank/Desktop/ing5/Gen IA/Projet"
-GITHUB_TOKEN=github_pat_xxx ./scripts/publier_github.sh jobpilot
-```
-
-Le script :
-
-- vérifie le compte via `GET /user` ;
-- crée `jobpilot` en **privé** (`POST /user/repos`) ;
-- tolère un dépôt déjà existant (HTTP 422) ;
-- configure `origin` en SSH et pousse `main`.
-
----
-
-## Vérifications après publication
-
-```bash
-git remote -v
-git log --oneline | head
+```powershell
+uv run pytest -q
+uv run ruff check src eval scripts tests
+cd frontend
+npm test
+npm run build
+cd ..
 git status
 ```
 
-Le dépôt doit contenir :
+Ne pousser que des commits vérifiés et laisser l'arbre de travail propre
+(`git status` sans fichier modifié non commité).
 
-- le code (`src/`, `eval/`, `scripts/`, `tests/`) ;
-- les données de travail (`data/snapshot`, `data/corpus`, `data/cv`, `data/suivi`) ;
-- les résultats (`results/results.csv`, `results/premiers_resultats.md`) ;
-- la documentation (`README.md`, `docs/PASSATION.md`, `docs/GITHUB.md`, `fiche_theme.md`).
+## Fichiers suivis et exclus
+
+Le dépôt contient :
+
+- le code (`src/`, `frontend/`, `eval/`, `scripts/`, `tests/`) ;
+- les données de travail (`data/snapshot`, `data/corpus`, `data/cv`, `data/suivi`,
+  `data/index`) ;
+- les résultats (`results/*.csv`, `results/premiers_resultats.md`) ;
+- les livrables (`rapport/RAPPORT.pdf`, `rapport/RAPPORT.md`,
+  `rapport/rapport.html`, `rapport/SCRIPT_VIDEO.md`, `docs/`, `docs/screens/`) ;
+- le déploiement (`render.yaml`, `requirements-api.txt`, `.env.example` sans valeurs).
 
 Il ne doit **pas** contenir :
 
-- `.env`, `cle_OC.rtf`, `jooble.rtf` (ignorés par `.gitignore`) ;
+- `.env` ou tout fichier de secrets (`*.rtf` sont ignorés par `.gitignore`) ;
 - `cache/`, `logs/*.jsonl`, `out/` (régénérables) ;
-- le venv `.venv` (symlink hors iCloud) ;
-- l'index dense (`JOBPILOT_INDEX_DIR`, hors dépôt).
+- `.venv`, `frontend/node_modules/`, `frontend/dist/` ;
+- l'index dense externe si `JOBPILOT_INDEX_DIR` pointe hors dépôt (l'index versionné
+  dans `data/index/` reste suivi) ;
+- les captures ou fichiers temporaires non destinés au dépôt.
+
+## Aucun secret versionné
+
+- Ne jamais ajouter `.env`, une clé API, un token ou le mot de passe de l'UI dans un
+  fichier suivi, un message de commit, une capture ou un rapport.
+- Avant de committer, vérifier les fichiers modifiés :
+
+```powershell
+git diff --cached --name-only
+Select-String -Path <fichiers_modifies> -Pattern 'cles API','mots de passe'  # verifier qu'aucun secret n'apparait
+```
+
+- Les variables `sync: false` de `render.yaml` (`OPENCODE_API_KEY`,
+  `JOBPILOT_UI_USER`, `JOBPILOT_UI_PASSWORD`, `TURSO_DATABASE_URL`,
+  `TURSO_AUTH_TOKEN`, `JOOBLE_API_KEY`, `LA_BONNE_ALTERNANCE_API_KEY`) se saisissent
+  uniquement dans le dashboard Render.
+- `.env.example` ne contient que des noms de variables et des valeurs d'exemple non
+  sensibles.
+- Si un secret a été exposé : le révoquer immédiatement, retirer le fichier de
+  l'historique, puis régénérer la clé.
+
+## Commandes de lancement local
+
+```bash
+uv sync
+cp .env.example .env      # renseigner OPENCODE_API_KEY, ne jamais committer .env
+cd frontend
+npm ci
+npm run build
+cd ..
+uv run uvicorn src.api.server:app --port 8000
+```
+
+Ouvrir <http://127.0.0.1:8000>. Tests :
+
+```bash
+uv run pytest -q                              # 175 tests backend
+uv run ruff check src eval scripts tests
+cd frontend
+npm test                                      # 8 fichiers, 50 tests
+npm run build
+```
+
+Évaluation et revue (commandes détaillées dans le `README.md`) :
+
+```bash
+uv run python eval/eval.py --dry-run
+uv run python eval/eval.py --run --niveaux 0 1 2 3 --no-cache
+uv run python scripts/revue_lettres.py --generer --verifier
+```
+
+## Vérifications après publication
+
+```powershell
+git remote -v
+git log --oneline -5
+git status
+```
 
 ## Si le push échoue
 
 | Erreur | Cause | Solution |
 | --- | --- | --- |
-| `Repository not found` | dépôt non créé, ou mauvaise orthographe | créer le dépôt, vérifier le nom |
-| `Permission denied (publickey)` | SSH non chargé | `ssh-add ~/.ssh/id_ed25519` puis `ssh -T git@github.com` |
-| `remote origin already exists` | remote déjà configuré | `git remote set-url origin git@github.com:frankigoes6/jobpilot.git` |
-| `GH013` / secret détecté | un secret a été commité | retirer le fichier, réécrire l'historique, régénérer la clé |
+| `Repository not found` | mauvaise URL ou authentification absente | vérifier `git remote -v` et les identifiants GitHub |
+| `Authentication failed` | token ou identifiants expirés | se reconnecter avec un credential valide (jamais dans un fichier suivi) |
+| `remote origin already exists` | remote déjà configuré | `git remote set-url origin https://github.com/frankigoes6/jobpilot` |
+| `GH013` / secret détecté | un secret a été commité | retirer le secret, réécrire l'historique, régénérer la clé |
 
-> Le token ne doit jamais être ajouté à `.env`, à un fichier versionné, ni collé dans
-> un historique de chat. S'il a fuité, le révoquer immédiatement.
+Le dépôt étant déjà créé et poussé, la création initiale via l'interface GitHub ou
+`scripts/publier_github.sh` n'est utile qu'en cas de recréation complète.

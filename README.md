@@ -1,119 +1,148 @@
-# JobPilot — assistant de candidature mesuré
+# JobPilot - assistant de candidature mesuré
 
 Projet **« IA générative · DATA&IA App »**, parcours **Texte** (LLM, RAG, agent).
 
-Dépôt : <https://github.com/frankigoes6/jobpilot> (branche `main`).
+Dépôt : <https://github.com/frankigoes6/jobpilot> (branche `main`).  
+Démo Render : <https://jobpilot-m0h0.onrender.com> (identifiants fournis séparément, hors dépôt).
 
 À partir d'un CV, le système :
 
-1. récupère des offres de stage/alternance via l'API **Jooble** ;
+1. recherche des offres de stage et d'alternance dans le snapshot versionné ou en live via **La bonne alternance** et **Jooble** (repli automatique sur le snapshot) ;
 2. classe les offres par pertinence **sans LLM** (BM25 + embeddings + score métier) ;
 3. rédige une lettre de motivation **sourcée** pour les 15 meilleures offres ;
 4. propose une version **ATS** du CV, sans jamais inventer d'expérience ;
-5. tient à jour un **Excel de suivi** des candidatures.
+5. tient à jour un **Excel de suivi** des candidatures dans un espace sandboxé, avec confirmation explicite.
 
 Le produit n'est que le prétexte : l'objet du projet est la **mesure**. Le même jeu de
 40 cas (v7) est passé aux quatre niveaux, et `eval/eval.py` recalcule tous les chiffres
 du rapport.
 
-- **N0 — LLM seul** : référence, sans document ni outil.
-- **N1 — RAG** : BM25 + embeddings + RRF maison, passages numérotés, citations, abstention.
-- **N2 — agent outillé** : boucle maison, 9 outils, confirmation avant action irréversible.
-- **N3 — critique + autocorrection** : vérifie puis corrige les lettres (anti-hallucination).
+- **N0 - LLM seul** : référence, sans document ni outil.
+- **N1 - RAG** : BM25 + embeddings + RRF maison, passages numérotés, citations, abstention.
+- **N2 - agent outillé** : boucle maison, 9 outils, confirmation avant action irréversible.
+- **N3 - critique + autocorrection** : vérifie puis corrige les lettres (anti-hallucination).
 
 Corpus : **604 passages** (268 offres Jooble du snapshot 03/12 + 12 fiches métiers + CV).
 
-> 📘 **Reprise du projet** : lire [`docs/PASSATION.md`](docs/PASSATION.md) — état exact,
-> décisions, limites et checklist. Publication : [`docs/GITHUB.md`](docs/GITHUB.md).
+Documents utiles : [`docs/PASSATION.md`](docs/PASSATION.md) (état détaillé et limites),
+[`docs/RENDER.md`](docs/RENDER.md), [`docs/PERSISTANCE.md`](docs/PERSISTANCE.md),
+[`docs/GITHUB.md`](docs/GITHUB.md).
 
-## Installation
+## Fonctionnalités de l'application
 
-```bash
-uv sync
-cp .env.example .env      # puis renseigner OPENCODE_API_KEY (ne jamais committer .env)
-uv run python scripts/ping_go.py
-```
+L'interface web est en français et se connecte par cookie de session (auth HTTP simple
+`JOBPILOT_UI_USER` / `JOBPILOT_UI_PASSWORD`, activée dès que les deux variables sont
+définies).
 
-- `OPENCODE_API_KEY` est la seule clé indispensable au LLM et aux embeddings ; ne pas
-  afficher sa valeur dans un terminal partagé ni dans un fichier versionné.
-- `scripts/ping_go.py` doit être vérifié en **live** (`use_cache=False`, cache
-  désactivé) : une réponse servie depuis le cache disque peut afficher « OK » alors que
-  la clé est expirée (401).
-- L'index dense est **versionné** dans `data/index/` (`embeddings_*.npy`,
-  `embeddings_meta.json`, `passage_ids.json`) : aucun rebuild n'est nécessaire pour
-  lancer l'évaluation ou l'interface. `JOBPILOT_INDEX_DIR` reste disponible pour
-  surcharger ce chemin si besoin.
-- `scripts/setup_env.py` peut générer `.env` à partir de fichiers de clés locaux.
-
-## Interface Gradio
-
-Lancement local :
-
-```bash
-uv run python app.py
-```
-
-Ouvrir <http://127.0.0.1:7860> (mode local sur `127.0.0.1` ; voir la section PaaS pour
-`0.0.0.0`/`PORT`). L'interface est **en français**.
-
-Fonctionnalités :
-
-- **Chat en streaming token par token**, niveaux N0 à N3 sélectionnables, avec les
-  **étapes d'outils en direct** (statut, outil en cours, succès/refus).
-- **Pied de réponse** : sources/citations, outils appelés, artefacts/fichiers produits,
-  coût (tokens entrée/sortie, USD, latence, modèle, niveau).
-- **Sidebar conversations** : liste des conversations, bouton « Nouvelle conversation »,
-  suppression. La persistance est assurée côté navigateur par `gr.BrowserState`
-  (localStorage) : **aucun stockage serveur** des conversations.
+- **Chat en streaming SSE token par token** pour N0 à N3, avec les **étapes d'outils en
+  direct** (statut, outil en cours, succès ou refus).
+- **Pied de réponse** : sources et citations, outils appelés, artefacts produits, offres
+  citées, coût (tokens entrée/sortie, USD, latence, modèle, niveau).
+- **Sidebar conversations** : liste, « Nouvelle conversation », suppression, repli
+  mémorisé dans le navigateur.
+- **Persistance partagée optionnelle** : les conversations sont stockées côté serveur
+  dans Turso (si `TURSO_DATABASE_URL` et `TURSO_AUTH_TOKEN` sont définis), sinon dans
+  SQLite local `out/ui_state/jobpilot.db`. Le footer indique si l'espace est partagé
+  ou stocké dans le navigateur. Détails : [`docs/PERSISTANCE.md`](docs/PERSISTANCE.md).
 - **Mémoire conversationnelle** : les 10 derniers messages sont gardés exacts ; les plus
   anciens sont fusionnés par le LLM dans un résumé glissant.
-- **CV glissé-déposé** (PDF, DOCX, TXT, MD) attaché à la conversation, avec bouton
-  « Revenir au CV du projet » (`data/cv/cv.md`). Aucun fichier du dépôt n'est écrasé :
-  le CV importé reste en mémoire de la conversation.
+- **CV glissé-déposé** (PDF, DOCX, TXT, MD) attaché à la conversation, avec retour au CV
+  du projet (`data/cv/cv.md`). Aucun fichier du dépôt n'est écrasé.
+- **Pastilles d'offres cliquables `Oxxx`** : les identifiants renvoient vers l'offre
+  correspondante.
 - **Suivi Excel sandboxé** dans `out/ui/suivi.xlsx`, recréé depuis
   `data/suivi/suivi_demo.xlsx` (bouton « Réinitialiser le suivi »). La case
   « Autoriser l'écriture Excel (suivi) pour ce message » est **décochée par défaut** et
   l'écriture exige une confirmation par message ; le fichier versionné
   `data/suivi/suivi_demo.xlsx` n'est jamais modifié.
-- L'évaluation officielle reste le chemin **non-streaming** `eval/eval.py` (l'interface
-  sert la démonstration et l'usage interactif).
+- **Recherche live d'offres** : La bonne alternance (API publique) et Jooble, cache
+  mémoire 10 min, filtres contrat, ville et mots-clés. Sans clé, en cas de quota épuisé
+  ou d'erreur, l'application se replie sur le snapshot `data/snapshot/offers_2026-12-03.json`.
+  L'évaluation officielle reste hors live et inchangée.
 
-## Déploiement Hugging Face Space
+## Architecture
 
-- Space public : **<https://twonests-jobpilot.hf.space>** (Space `TwoNests/jobpilot`,
-  **ZeroGPU**, SDK **Gradio 6.33.1**, Python **3.12**).
-- Accès protégé par le login Gradio (identifiant/mot de passe fournis au jury, **hors
-  dépôt** — ne pas écrire le mot de passe dans un fichier versionné).
-- Le Space lit trois Secrets : `OPENCODE_API_KEY`, `JOBPILOT_UI_USER`,
-  `JOBPILOT_UI_PASSWORD`. Le login Gradio n'est activé que si les deux variables UI
-  sont définies.
-- Adaptation PaaS : `app.py` écoute sur `0.0.0.0` si `SPACE_ID` ou `PORT` est défini
-  (ou `GRADIO_SERVER_NAME`), avec le port `GRADIO_SERVER_PORT` sinon `PORT` sinon
-  `7860`. En local, sans ces variables, il écoute sur `127.0.0.1:7860`.
-- Script de staging/déploiement : `scripts/deploy_space.py` (args : `--staging`
-  défaut `out/space`, `--repo-id` défaut `TwoNests/jobpilot`, `--deploy`,
-  `--push-secrets`, `--help`). Le jeton HF passe **par la variable d'environnement
-  `HF_TOKEN`** ; l'option `--token` est explicitement refusée. Commande générique
-  (remplacer les valeurs, ne rien committer) :
+- **Backend** : FastAPI (`src/api/server.py`), servie par `uvicorn`. Routes `/api/health`,
+  `/api/me`, `/api/login`, `/api/logout`, `/api/chat` (SSE), `/api/cv/extract`,
+  `/api/suivi/reset`, `/api/artefacts/{conv_id}/{path}`, `/api/conversations`.
+  Persistance dans `src/api/persistance.py` (Turso via API Hrana HTTP ou SQLite local).
+- **Frontend** : React 19 + TypeScript + Vite + `@assistant-ui/react`, dans `frontend/`.
+  Le build produit `frontend/dist`, servi par FastAPI (surchargeable par
+  `JOBPILOT_FRONTEND_DIST`).
+- **Moteur** : `src/llm/` (adaptateur OpenCode Go, cache disque, journal des coûts),
+  `src/rag/` (BM25, RRF, embeddings, retriever hybride), `src/matching.py`,
+  `src/agent/` (boucle maison et 9 outils), `src/levels/` (N0 à N3 et streaming),
+  `src/sources/live.py` (La bonne alternance et Jooble).
 
-```powershell
-$env:HF_TOKEN = "<token_hf>"
-$env:JOBPILOT_UI_USER = "<utilisateur>"
-$env:JOBPILOT_UI_PASSWORD = "<mot_de_passe>"
-uv run python scripts/deploy_space.py                 # construit le staging out/space
-uv run --with huggingface_hub python scripts/deploy_space.py --deploy --push-secrets
-```
+## Installation locale
 
-`--push-secrets` pousse `OPENCODE_API_KEY` (lu depuis `.env` via `src.config`),
-`JOBPILOT_UI_USER` et `JOBPILOT_UI_PASSWORD` dans les Secrets du Space, puis
-`--deploy` téléverse le staging. Le script refuse tout staging contenant un `.env` ou
-dépassant 50 Mo, et masque les secrets dans ses messages d'erreur.
-
-## Commandes
+Prérequis : Python 3.12 avec `uv`, Node.js 22 et npm.
 
 ```bash
-uv run pytest -q                              # suite de tests
+uv sync
+cp .env.example .env      # puis renseigner OPENCODE_API_KEY (ne jamais committer .env)
+cd frontend
+npm ci
+npm run build
+cd ..
+uv run uvicorn src.api.server:app --port 8000
+```
+
+Ouvrir <http://127.0.0.1:8000>. Sans `JOBPILOT_UI_USER` et `JOBPILOT_UI_PASSWORD`,
+l'API locale est ouverte. L'index dense est **versionné** dans `data/index/` : aucun
+rebuild n'est nécessaire pour lancer l'évaluation ou l'application.
+
+Développement frontend : lancer le backend sur le port 8000, puis `npm run dev` dans
+`frontend/` (Vite proxifie `/api` vers `http://127.0.0.1:8000`).
+
+Vérifier la connexion LLM en live (cache désactivé) : `uv run python scripts/ping_go.py`.
+`scripts/setup_env.py` peut générer `.env` à partir de fichiers de clés locaux.
+
+## Déploiement Render
+
+Le dépôt contient `render.yaml` (Blueprint Render, service `jobpilot`, plan Free, health
+check `/api/health`). Build :
+
+```bash
+pip install -r requirements-api.txt && cd frontend && npm ci && npm run build
+```
+
+Start : `uvicorn src.api.server:app --host 0.0.0.0 --port $PORT`.
+
+Variables à saisir dans le dashboard Render (jamais dans un fichier versionné) et
+procédure détaillée : [`docs/RENDER.md`](docs/RENDER.md).
+
+## Variables d'environnement
+
+Le modèle complet, sans valeurs, est dans [`.env.example`](.env.example).
+
+| Variable | Rôle |
+| --- | --- |
+| `OPENCODE_API_KEY` | Clé du LLM et des embeddings (indispensable). |
+| `OPENCODE_BASE_URL`, `OPENCODE_USAGE_URL`, `OPENCODE_MODEL`, `OPENCODE_EMBED_MODEL`, `OPENCODE_REASONING_EFFORT` | Configuration OpenCode Go. |
+| `JOBPILOT_UI_USER`, `JOBPILOT_UI_PASSWORD` | Identifiants de l'UI (auth cookie active si les deux sont définis). |
+| `JOBPILOT_SESSION_SECRET`, `JOBPILOT_COOKIE_SECURE` | Signature du cookie de session et drapeau Secure (1 sur Render). |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Persistance partagée Turso (optionnelle). |
+| `JOBPILOT_DB_PATH` | Chemin SQLite local si Turso n'est pas configuré (`out/ui_state/jobpilot.db` par défaut). |
+| `JOBPILOT_LIVE_JOBS`, `LA_BONNE_ALTERNANCE_API_KEY`, `JOOBLE_API_KEY`, `JOOBLE_BASE_URL` | Recherche live d'offres (`JOBPILOT_LIVE_JOBS=0` désactive le live) ; sans clé, repli sur le snapshot. |
+| `LLM_TOP_K`, `LLM_TEMPERATURE` | Paramètres d'évaluation et d'appel LLM. |
+
+## Tests et vérifications
+
+```bash
+uv run pytest -q                              # 175 tests backend
 uv run ruff check src eval scripts tests      # lint
+cd frontend
+npm test                                      # 8 fichiers, 50 tests Vitest
+npm run build                                 # typecheck TypeScript + build Vite
+```
+
+Vérifié le 16/12/2026 : **175 passed**, `ruff` propre, **50 tests frontend** (8 fichiers)
+et build Vite OK.
+
+## Évaluation et commandes
+
+```bash
 uv run python scripts/ping_go.py              # test de connexion + quotas Go (vérifier en live)
 uv run python scripts/extract_cv.py           # DOCX -> data/cv/cv.md
 uv run python scripts/snapshot.py             # Jooble -> data/snapshot/offers_*.json
@@ -127,20 +156,14 @@ uv run python eval/eval.py --run --niveaux 2 3 --essais 3 --sortie results/resul
 uv run python eval/eval.py --cases eval/cases_durs.jsonl --run --niveaux 2 3 --essais 3
 uv run python scripts/revue_lettres.py --generer --verifier
 uv run python scripts/rescorer_results.py --source results/archive/<run>.csv
-uv run python scripts/deploy_space.py --help  # usage du déploiement HF Space
 ```
 
-- Pour des mesures **live**, ajouter `--no-cache` (sans quoi un prompt déjà vu est
-  resservi depuis le cache disque). `--essais 3` mesure le `pass^3` (un cas n'est réussi
-  que si les 3 tentatives le sont) et force automatiquement `--no-cache`.
+- Pour des mesures **live**, ajouter `--no-cache`. `--essais 3` mesure le `pass^3` (un
+  cas n'est réussi que si les 3 tentatives le sont) et force automatiquement `--no-cache`.
 - **Windows PowerShell 5.1** : chaîner avec `;` (pas `&&`). Si la console plante sur
-  des glyphes Unicode (accents, emojis), lancer avec :
+  des glyphes Unicode : `$env:PYTHONUTF8 = "1"; $env:PYTHONIOENCODING = "utf-8"`.
 
-```powershell
-$env:PYTHONUTF8 = "1"; $env:PYTHONIOENCODING = "utf-8"
-```
-
-## Résultats live (15–16 décembre 2026)
+## Résultats live (15-16 décembre 2026)
 
 Mesures **live sans cache** (0 `cache_hit=True`), modèle `deepseek-v4.1-flash`
 (OpenCode Go), jeu officiel **v7** (40 cas).
@@ -163,15 +186,13 @@ Mesures **live sans cache** (0 `cache_hit=True`), modèle `deepseek-v4.1-flash`
   (SD03 faux négatif d'heuristique ; MD01 instable en N2).
 - **Revue des 20 lettres** : 0 citation inconnue, 0 citation hors offre, 0 compétence
   non sourcée ; verdicts auto **10 `ok` / 10 `corriger`** (dont 4 échecs techniques du
-  critique — réponses tronquées — et 6 problèmes réels). La **double lecture humaine**
-  reste à faire.
-- **Coût cumulé** des 3 CSV (`results.csv`, `results_pass3.csv`, `results_durs.csv`) :
-  **≈ 0,2435 $**.
+  critique et 6 problèmes réels). La **double lecture humaine** reste à faire.
+- **Coût cumulé** des 3 CSV : **≈ 0,2435 $**.
 
 Détail, erreurs et limites : [`results/premiers_resultats.md`](results/premiers_resultats.md).
-Rapport 4 pages : `rapport/RAPPORT.pdf` (source `rapport/RAPPORT.md`, script vidéo
-`rapport/SCRIPT_VIDEO.md`). Données brutes : `results/results.csv`,
-`results/results_pass3.csv`, `results/results_durs.csv`,
+Rapport 4 pages : `rapport/RAPPORT.pdf` (source `rapport/RAPPORT.md` et
+`rapport/rapport.html`, script vidéo `rapport/SCRIPT_VIDEO.md`). Données brutes :
+`results/results.csv`, `results/results_pass3.csv`, `results/results_durs.csv`,
 `results/revue_lettres.csv`.
 
 Ancien run du 7 décembre conservé dans `results/archive/` : seul écart notable, N0 passe
@@ -189,36 +210,38 @@ confirmation avant d'écrire, et le niveau 3 vérifie puis corrige les lettres.
 ## Structure
 
 ```text
-app.py                    interface Gradio (streaming, sidebar, BrowserState, CV, suivi)
+render.yaml               Blueprint Render (build npm + pip, uvicorn, variables)
+requirements-api.txt      dépendances Python du serveur déployé
 configs/pipeline.yaml     paramètres (top 15 LLM, poids, k)
 data/cv/                  CV source + cv.md
 data/snapshot/            offres figées (évaluation reproductible)
 data/corpus/              passages numérotés + fiches métiers
 data/suivi/               Excel de démonstration (dates gelées, cas M09)
 data/index/               index dense versionné
+frontend/                 React 19 + TypeScript + Vite + assistant-ui
+src/api/                  serveur FastAPI, persistance Turso / SQLite, artefacts
 src/llm/                  adaptateur OpenCode Go, cache disque, journal des coûts
 src/rag/                  tokenisation, BM25, RRF, index dense, retriever hybride
 src/matching.py           extraction des compétences du CV, scoring déterministe
 src/memoire.py            fenêtre récente + résumé glissant (mémoire conversationnelle)
 src/agent/                boucle maison + outils (recherche, scoring, lettres, CV, Excel)
 src/levels/               N0 (LLM seul), N1 (RAG), N2 (agent), N3 (critique), streaming
-src/ui/                   état conversations, orchestration du chat, upload CV
-src/sources/              Jooble (implémenté), Adzuna (stub)
+src/sources/live.py       recherche live La bonne alternance / Jooble + cache 10 min
 src/schemas.py            contrats partagés du trinôme
 eval/cases.jsonl          jeu de test gelé (40 cas, v7)
 eval/cases_durs.jsonl     jeu durci (9 cas)
 eval/eval.py              recalcule chaque chiffre du rapport (harnais non-streaming)
-results/results.csv       160 lignes : 4 niveaux × 40 cas (live 15/12, sans cache)
-results/results_pass3.csv 240 lignes : pass^3 N2/N3 (40 cas × 3 essais)
-results/results_durs.csv  54 lignes : jeu durci N2/N3 (9 cas × 3 essais)
-results/revue_lettres.csv grille de revue des 20 lettres (double lecture à remplir)
-results/premiers_resultats.md  tableau 4 niveaux, pass^3, jeu durci, limites
-scripts/deploy_space.py   staging + déploiement du Space Hugging Face
-tests/                    tests pytest (dont tests/test_ui_*, test_streaming*, test_memoire*)
-rapport/                  RAPPORT.pdf (4 pages), RAPPORT.md, SCRIPT_VIDEO.md
-out/                      lettres, CV adaptés, rapports ATS et suivi générés (non versionné)
+results/                  CSV d'évaluation, revue des lettres, synthèse
+scripts/                  extraction CV, snapshot, corpus, cas, revue, utilitaires
+tests/                    tests pytest (175 tests)
+docs/                     PASSATION, RENDER, PERSISTANCE, GITHUB, captures
+rapport/                  RAPPORT.pdf (4 pages), RAPPORT.md, rapport.html, SCRIPT_VIDEO.md
 fiche_theme.md            fiche de thème (6 décembre)
+out/                      lettres, CV adaptés, rapports ATS et suivi générés (non versionné)
 ```
+
+Les anciennes sources d'interface de démonstration restent présentes dans le dépôt mais
+ne sont pas utilisées par l'application FastAPI + React.
 
 ## Politique de tokens
 
@@ -227,11 +250,14 @@ fiche_theme.md            fiche de thème (6 décembre)
 - Cache disque : un prompt identique n'est jamais repayé (sauf `--no-cache` explicite pour les mesures).
 - Chaque appel est journalisé dans `logs/llm_calls.jsonl` (tokens, coût liste, part
   d'allowance Go, latence, cache).
+- La recherche live est mise en cache 10 minutes en mémoire ; l'évaluation officielle
+  reste sur le snapshot, sans live.
 
 ## Données et licences
 
 - **Jooble** : API gratuite, clé personnelle, limite annoncée 100 requêtes/jour.
   Le snapshot est figé pour l'évaluation ; usage académique, pas de redistribution.
+- **La bonne alternance** : API publique utilisée pour la recherche live de démonstration.
 - **CV** : document personnel de l'utilisateur, utilisé avec son consentement.
 - **Fiches métiers** : rédigées par l'équipe (CC BY 4.0).
 
@@ -242,10 +268,12 @@ fiche_theme.md            fiche de thème (6 décembre)
 - Aucune réponse d'évaluation n'est copiée depuis une conversation : tous les appels
   passent par `src/llm/client.py`, avec modèle et version journalisés.
 
-## Échéances
+## Équipe et échéances
+
+Équipe : Denis Vautrin, Mathis Bretonne, Frank Braud (Ing5, ECE Paris, parcours Texte).
 
 - **6 décembre 2026** : fiche de thème (1 page).
-- **20 décembre 2026, 23 h 59** : dépôt Git, rapport 4 pages, vidéo 3-5 min.
-- Objectif interne : niveaux 0 à 3 opérationnels (fait le 7 décembre) ; mesures live,
-  `pass^3`, jeu durci et revue des lettres faits les 15–16 décembre ; double lecture
-  humaine, rapport et vidéo à finaliser avant le 20 décembre.
+- **20 décembre 2026, 23 h 59** : dépôt Git, rapport 4 pages, vidéo 3 à 5 min.
+- Mesures live, `pass^3`, jeu durci et revue automatique des lettres faits les 15 et
+  16 décembre ; double lecture humaine des lettres, rapport et vidéo à finaliser avant
+  le 20 décembre.
