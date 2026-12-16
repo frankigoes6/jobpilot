@@ -1,4 +1,4 @@
-# Résultats — quatre niveaux
+# Résultats : quatre niveaux
 
 **Date des mesures live** : 15–16 décembre 2026 · **Modèle** : `deepseek-v4.1-flash` (OpenCode Go)
 **Corpus** : snapshot Jooble du 03/12 (268 offres) + 12 fiches métiers + CV = **604 passages**
@@ -6,14 +6,13 @@
 **Exécution (live, sans cache)** :
 `uv run python eval/eval.py --run --niveaux 0 1 --no-cache` puis
 `uv run python eval/eval.py --run --niveaux 2 3 --no-cache`
-(0 `cache_hit=True` sur les 160 lignes de `results/results.csv` ; l'ancien run du
-7 décembre est archivé dans `results/archive/results_2026-12-07_v7_avant_reprise.csv`).
+(0 `cache_hit=True` sur les 160 lignes de `results/results.csv`).
 **Sorties** : `results/results.csv` (160 lignes), `results/results_pass3.csv` (240 lignes),
 `results/results_durs.csv` (54 lignes), `results/revue_lettres.csv` (20 lignes).
 
-## Tableau comparatif — jeu officiel v7 (1 essai, live, sans cache)
+## Tableau comparatif : jeu officiel v7 (1 essai, live, sans cache)
 
-| Mesure | N0 — LLM seul | N1 — RAG | N2 — agent | N3 — critique |
+| Mesure | N0 (LLM seul) | N1 (RAG) | N2 (agent) | N3 (critique) |
 | --- | ---: | ---: | ---: | ---: |
 | Succès global (40 cas) | 10/40 | 26/40 | **40/40** | **40/40** |
 | Documents (20 cas) | 3/20 | 20/20 | **20/20** | **20/20** |
@@ -31,7 +30,7 @@ Les latences sont mesurées sur les appels live sans cache (moyenne et médiane 
 
 ## Lecture niveau par niveau
 
-### N1 vs N0 — le RAG apporte les faits
+### N1 vs N0 : le RAG apporte les faits
 
 - **+17 cas documentaires** (3/20 → 20/20) et exactitude **0,15 → 1,00**.
 - Recall@5 **0,933** : les passages annotés sont presque toujours retrouvés.
@@ -39,7 +38,7 @@ Les latences sont mesurées sur les appels live sans cache (moyenne et médiane 
 - **Régression** : clarification 2/5 → 1/5. Dès qu'on lui donne des documents, le RAG
   répond au lieu de demander une précision. C'est exactement le problème que N2 corrige.
 
-### N2 vs N1 — l'agent ajoute l'action
+### N2 vs N1 : l'agent ajoute l'action
 
 - **+14 cas** (26/40 → 40/40), dont **multi-étapes 0/10 → 10/10** et
   **clarification 1/5 → 5/5**.
@@ -51,7 +50,7 @@ Les latences sont mesurées sur les appels live sans cache (moyenne et médiane 
   répond parfois depuis `rechercher_offres` sans collecter de passages de corpus.
   L'exactitude reste 1,00 ; le recall mesure le chemin, pas la réponse.
 
-### N3 vs N2 — le critique corrige
+### N3 vs N2 : le critique corrige
 
 - Même succès automatique (40/40), mais **3 lettres corrigées** (M01, M03, M05) après
   un verdict « corriger » : citation trop large ou compétence non soutenue.
@@ -64,12 +63,12 @@ Les latences sont mesurées sur les appels live sans cache (moyenne et médiane 
 
 ## Erreurs typiques des niveaux 0 et 1
 
-**Niveau 0 (extrait)** — 30 échecs sur 40 : D01, D05, D14, D19 (le modèle ne peut pas
+**Niveau 0 (extrait)** : 30 échecs sur 40 : D01, D05, D14, D19 (le modèle ne peut pas
 connaître le snapshot ou le CV sans document dans le contexte) ; A03 (abstention au lieu
 d'une clarification) ; A01 et A04 (dans le run live, « Je ne sais pas. » au lieu de
 demander une précision).
 
-**Niveau 1** — 14 échecs : A01, A03, A04, A05 (clarification manquée : le RAG répond ou
+**Niveau 1** : 14 échecs : A01, A03, A04, A05 (clarification manquée : le RAG répond ou
 s'abstient au lieu de demander une précision ou d'expliquer la limite) et M01–M10
 (aucun outil, donc aucune action possible).
 
@@ -84,15 +83,14 @@ s'abstient au lieu de demander une précision ou d'expliquer la limite) et M01�
 
 Ces corrections sont des corrections de **vérité terrain** ou de **notation**, pas des
 assouplissements : les critères positifs (O101/O211/O250, O015/O154/O182, etc.) restent
-exigés. Les anciens résultats sont archivés dans `results/archive/`.
+exigés.
 
-## Historique — run du 7 décembre (v7) et écart N0
+## Historique : run du 7 décembre (v7) et écart N0
 
-Le run de référence du 7 décembre 2026, archivé dans
-`results/archive/results_2026-12-07_v7_avant_reprise.csv`, donnait : N0 12/40,
+Le run de référence du 7 décembre 2026 donnait : N0 12/40,
 N1 26/40, N2 40/40, N3 40/40 (Recall@5 N2/N3 0,72 ; 2 corrections N3). Le run live du
 15 décembre retrouve exactement N1/N2/N3, à une exception près : N3 applique
-**3 corrections** au lieu de 2. Seul écart notable : **N0 passe de 12/40 à 10/40** —
+**3 corrections** au lieu de 2. Seul écart notable : **N0 passe de 12/40 à 10/40** :
 A01 et A04 répondent « Je ne sais pas. » au lieu de demander une précision, à code
 inchangé : c'est une **dérive du modèle**, pas une régression du harnais. Les chiffres
 live ci-dessus font foi ; l'ancien tableau du 7 décembre n'est plus reproduit ici.
@@ -100,7 +98,7 @@ live ci-dessus font foi ; l'ancien tableau du 7 décembre n'est plus reproduit i
 ## `pass^3` N2/N3 (jeu officiel, 3 essais, 240 lignes, 0 cache)
 
 `uv run python eval/eval.py --run --niveaux 2 3 --essais 3 --sortie results/results_pass3.csv`
-— 240 lignes (`essai` ∈ {1,2,3}, `cache_hit=False` partout, exécuté le 15/12/2026, ~80 min).
+(240 lignes, `essai` ∈ {1,2,3}, `cache_hit=False` partout, exécuté le 15/12/2026, ~80 min).
 
 | Niveau | Pass^3 | Taux moyen par essai | Succès bruts | Cas instables | Corrections | Coût liste | Latence moy. / méd. | Tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -117,7 +115,7 @@ live ci-dessus font foi ; l'ancien tableau du 7 décembre n'est plus reproduit i
 ## Jeu durci (9 cas × 2 niveaux × 3 essais = 54 lignes, 0 cache)
 
 `uv run python eval/eval.py --cases eval/cases_durs.jsonl --run --niveaux 2 3 --essais 3 --sortie results/results_durs.csv`
-— 54 lignes, 0 `cache_hit=True`, exécuté le 16/12/2026, ~20 min.
+(54 lignes, 0 `cache_hit=True`, exécuté le 16/12/2026, ~20 min).
 
 | Niveau | Pass^3 | Taux moyen par essai | Succès bruts | Cas instables | Corrections | Coût liste | Latence moy. / méd. | Tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -145,12 +143,12 @@ live ci-dessus font foi ; l'ancien tableau du 7 décembre n'est plus reproduit i
 
 ## Revue des 20 lettres
 
-`uv run python scripts/revue_lettres.py --generer --verifier` — `results/revue_lettres.csv`
-(20 lignes).
+`uv run python scripts/revue_lettres.py --generer --verifier` (sortie : `results/revue_lettres.csv`,
+20 lignes).
 
 - Pré-contrôles : **0 citation inconnue, 0 citation hors offre, 0 compétence non sourcée**.
 - Verdicts automatiques : **10 `ok`, 10 `corriger`**, dont :
-  - **4 échecs techniques du critique** — réponses tronquées (`finish_reason=length`) :
+  - **4 échecs techniques du critique** : réponses tronquées (`finish_reason=length`) :
     offres **O207, O192, O126, O001** ;
   - **6 lettres avec des problèmes réels** : O190 (stage PSA [CV§8]), O178
     (projet/images [CV§3], engagement Cop'1 [CV§8], [O178§2]), O009 (qualités [CV§5],
@@ -185,7 +183,7 @@ live ci-dessus font foi ; l'ancien tableau du 7 décembre n'est plus reproduit i
 4. **Un seul CV dans l'éval.** Le produit accepte plusieurs CV (interface), mais la
    mesure officielle porte sur le CV de Bretonne, comme prévu par le protocole.
 5. **Dérive du modèle.** N0 passe de 12/40 (7/12) à 10/40 (15/12) à code inchangé :
-   les chiffres sont datés et le run précédent est archivé.
+   les chiffres sont datés et le run précédent n'est plus conservé dans le dépôt.
 6. **Critères littéraux.** D13/D17 restent sensibles à la paraphrase (« ATS », « IA »).
 
 ## Interprétation

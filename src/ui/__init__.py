@@ -1,1 +1,1 @@
-"""Interface Gradio de JobPilot (état navigateur, CV, chat en flux)."""
+"""États de session, orchestrateur de tour de chat et extraction de CV utilisés par l'API web."""

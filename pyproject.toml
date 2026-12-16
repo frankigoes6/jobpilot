@@ -14,7 +14,6 @@ dependencies = [
     "typer>=0.12",
     "rich>=13.7",
     "numpy>=2.4.6",
-    "gradio>=6.33.1",
     "pypdf>=7.4.0",
     "fastapi>=0.168.1",
     "uvicorn>=0.57.0",

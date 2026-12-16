@@ -30,7 +30,7 @@ def main() -> int:
     print(f"clé        : {'définie' if settings.has_llm else 'MANQUANTE'}")
 
     if not settings.has_llm:
-        print("\n❌ OPENCODE_API_KEY absente : lance scripts/setup_env.py")
+        print("\n❌ OPENCODE_API_KEY absente : renseigner la clé dans .env")
         return 1
 
     client = LLMClient(enable_cache=not args.no_cache)

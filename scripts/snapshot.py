@@ -40,7 +40,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if not settings.has_jooble:
-        print("❌ JOOBLE_API_KEY absente : lance scripts/setup_env.py")
+        print("❌ JOOBLE_API_KEY absente : renseigner la clé dans .env")
         return 1
 
     pages = [args.page] if args.page else list(range(1, args.pages + 1))

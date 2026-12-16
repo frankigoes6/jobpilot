@@ -7,7 +7,6 @@ from typing import Any
 
 import pytest
 
-import app
 from src.levels import streaming
 from src.schemas import Citation, CVProfil, Offre, ReponseRAG
 from src.ui import etat as E
@@ -307,37 +306,6 @@ def test_footer_sans_source_ni_artefact() -> None:
     assert "niveau N0" in footer
 
 
-def test_build_app_retourne_blocks_sans_charger_les_ressources() -> None:
-    app._RESSOURCES = None
-    demo = app.build_app()
-    import gradio as gr
-
-    assert isinstance(demo, gr.Blocks)
-    assert app._RESSOURCES is None
-
-
-def test_marqueur_zerogpu_conditionnel() -> None:
-    if app.spaces is None:
-        assert not hasattr(app, "_marqueur_zerogpu")
-    else:
-        assert callable(app._marqueur_zerogpu)
-        assert app._marqueur_zerogpu() is None
-
-
-def test_auth_selon_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("JOBPILOT_UI_USER", raising=False)
-    monkeypatch.delenv("JOBPILOT_UI_PASSWORD", raising=False)
-    assert app.auth_selon_env() is None
-    monkeypatch.setenv("JOBPILOT_UI_USER", " alice ")
-    monkeypatch.setenv("JOBPILOT_UI_PASSWORD", " secret ")
-    assert app.auth_selon_env() == ("alice", "secret")
-    monkeypatch.setenv("JOBPILOT_UI_PASSWORD", "   ")
-    assert app.auth_selon_env() is None
-    monkeypatch.setenv("JOBPILOT_UI_USER", "   ")
-    monkeypatch.setenv("JOBPILOT_UI_PASSWORD", "secret")
-    assert app.auth_selon_env() is None
-
-
 def test_footer_ignore_les_anciens_artefacts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -378,124 +346,3 @@ def test_footer_ignore_les_anciens_artefacts(
     assert "O001_lettre.md" not in contenu
     assert "fichiers :" not in contenu
 
-
-def test_cache_cv_borne(monkeypatch: pytest.MonkeyPatch) -> None:
-    from src.rag.retriever import HybridRetriever
-
-    compteur = {"n": 0}
-
-    def faux_avec_cv(cls, passages_base, dense, client, cv_markdown, k_rrf=60, pool=50):
-        compteur["n"] += 1
-        return SimpleNamespace(markdown=cv_markdown, numero=compteur["n"])
-
-    monkeypatch.setattr(HybridRetriever, "avec_cv", classmethod(faux_avec_cv))
-    ressources = app.Ressources(
-        client=object(),
-        passages=[],
-        offres={},
-        profil=None,
-        dense=object(),
-        retriever_base=None,
-    )
-    marques = {}
-    for i in range(10):
-        markdown = f"# CV\n\n## CV\n\nContenu numéro {i} avec assez de texte"
-        retriever = ressources.retriever_pour_cv(markdown)
-        if i == 0:
-            marques["md"] = markdown
-            marques["obj"] = retriever
-    assert app.MAX_CACHE_CV == 8
-    assert len(ressources._cache_cv) == 8
-    assert compteur["n"] == 10
-
-    # Le plus ancien a été évincé puis reconstruit.
-    reconstruit = ressources.retriever_pour_cv(marques["md"])
-    assert compteur["n"] == 11
-    assert reconstruit is not marques["obj"]
-
-    # Un récent reste servi par le cache.
-    recent = "# CV\n\n## CV\n\nContenu numéro 9 avec assez de texte"
-    avant = compteur["n"]
-    ressources.retriever_pour_cv(recent)
-    assert compteur["n"] == avant
-    assert len(ressources._cache_cv) == 8
-
-
-def test_normaliser_niveau_et_handler_on_envoyer(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    assert app.normaliser_niveau(None) == 2
-    assert app.normaliser_niveau("abc") == 2
-    assert app.normaliser_niveau(9) == 2
-    assert app.normaliser_niveau("0") == 0
-    assert app.normaliser_niveau(3) == 3
-
-    def echec() -> None:
-        raise RuntimeError("clé absente")
-
-    monkeypatch.setattr(app, "charger_ressources", echec)
-    resultats = list(app.on_envoyer(E.normaliser_etat(None), "Bonjour", None))
-    assert resultats
-    dernier = resultats[-1]
-    assert len(dernier) == 7
-    assert dernier[4] == ""  # question vidée
-    assert "CV" in dernier[5]
-    assert "⚠️ Erreur" in dernier[2][-1]["content"]
-
-
-def test_nom_serveur_et_secret_etat(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("GRADIO_SERVER_NAME", raising=False)
-    monkeypatch.delenv("SPACE_ID", raising=False)
-    monkeypatch.delenv("PORT", raising=False)
-    assert app.nom_serveur() == "127.0.0.1"
-    monkeypatch.setenv("SPACE_ID", "demo-space")
-    assert app.nom_serveur() == "0.0.0.0"
-    monkeypatch.setenv("GRADIO_SERVER_NAME", "localhost")
-    assert app.nom_serveur() == "localhost"
-    monkeypatch.delenv("GRADIO_SERVER_NAME", raising=False)
-    monkeypatch.setenv("GRADIO_SERVER_NAME", "   ")
-    assert app.nom_serveur() == "0.0.0.0"
-    monkeypatch.delenv("SPACE_ID", raising=False)
-    monkeypatch.delenv("JOBPILOT_STATE_SECRET", raising=False)
-    assert app.secret_etat() == app.SECRET_ETAT_DEFAUT
-    monkeypatch.setenv("JOBPILOT_STATE_SECRET", "  mon-obfuscation  ")
-    assert app.secret_etat() == "mon-obfuscation"
-
-
-def test_nom_serveur_port_seul_et_priorite_serveur_name(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv("GRADIO_SERVER_NAME", raising=False)
-    monkeypatch.delenv("SPACE_ID", raising=False)
-    monkeypatch.setenv("PORT", "10000")
-    assert app.nom_serveur() == "0.0.0.0"
-    monkeypatch.setenv("GRADIO_SERVER_NAME", "  exemple.com  ")
-    assert app.nom_serveur() == "exemple.com"
-
-
-def test_port_serveur_priorites_et_defaut(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("GRADIO_SERVER_PORT", raising=False)
-    monkeypatch.delenv("PORT", raising=False)
-    assert app.port_serveur() == 7860
-    monkeypatch.setenv("PORT", "10000")
-    assert app.port_serveur() == 10000
-    monkeypatch.setenv("GRADIO_SERVER_PORT", " 7861 ")
-    assert app.port_serveur() == 7861
-    monkeypatch.setenv("GRADIO_SERVER_PORT", "   ")
-    assert app.port_serveur() == 10000
-    monkeypatch.setenv("GRADIO_SERVER_PORT", "invalide")
-    assert app.port_serveur() == 7860
-
-
-def test_browserstate_secret_stable(monkeypatch: pytest.MonkeyPatch) -> None:
-    from gradio import BrowserState
-
-    monkeypatch.delenv("JOBPILOT_STATE_SECRET", raising=False)
-    demo1 = app.build_app()
-    demo2 = app.build_app()
-    etats1 = [b for b in demo1.blocks.values() if isinstance(b, BrowserState)]
-    etats2 = [b for b in demo2.blocks.values() if isinstance(b, BrowserState)]
-    assert len(etats1) == 1 and len(etats2) == 1
-    assert etats1[0].storage_key == app.STORAGE_KEY
-    assert etats1[0].secret == app.SECRET_ETAT_DEFAUT
-    assert etats1[0].secret == etats2[0].secret

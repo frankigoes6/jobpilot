@@ -84,8 +84,8 @@ class LLMClient:
         self.s = settings or default_settings
         if not self.s.opencode_api_key:
             raise RuntimeError(
-                "OPENCODE_API_KEY absente. Renseigne .env (voir .env.example) "
-                "ou lance scripts/setup_env.py."
+                "OPENCODE_API_KEY absente. Renseigne la clé dans .env "
+                "(voir .env.example)."
             )
 
         self.session_id = session_id or f"ses_{uuid.uuid4().hex[:24]}"
