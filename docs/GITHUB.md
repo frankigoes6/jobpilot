@@ -53,8 +53,9 @@ Il ne doit **pas** contenir :
 
 ## Aucun secret versionné
 
-- Ne jamais ajouter `.env`, une clé API, un token ou le mot de passe de l'UI dans un
-  fichier suivi, un message de commit, une capture ou un rapport.
+- Ne jamais ajouter `.env`, une clé API ou un token dans un fichier suivi, un message de
+  commit, une capture ou un rapport ; le seul identifiant UI versionné est le couple de
+  démo jury documenté dans la section « Accès à la démo » du `README.md`.
 - Avant de committer, vérifier les fichiers modifiés :
 
 ```powershell

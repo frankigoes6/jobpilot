@@ -34,8 +34,9 @@ les limites restantes.
    [`PERSISTANCE.md`](PERSISTANCE.md).
 5. **CV glissé-déposé** attaché à la conversation (PDF, DOCX, TXT, MD), avec retour au CV
    du projet et sans écrasement de `data/cv/cv.md`.
-6. **Suivi Excel sandboxé** avec case de confirmation par message décochée par défaut et
-   bouton de réinitialisation.
+6. **Outils Excel de suivi** conservés côté backend/CLI pour les seuls cas d'évaluation
+   gelés (M01/M04/M09/M10, MD01/MD02) ; l'interface ne les expose plus (ni case de
+   confirmation, ni bouton de réinitialisation).
 7. **Pastilles d'offres cliquables `Oxxx`** renvoyant vers l'offre.
 8. **Recherche live d'offres** : La bonne alternance et Jooble, cache 10 min, filtres,
    repli automatique sur le snapshot `data/snapshot/offers_2026-12-03.json` (268 offres)
@@ -56,8 +57,9 @@ les limites restantes.
   navigateur en mode local ; le footer indique le mode actif.
 - Dépôt d'un CV par conversation (PDF, DOCX, TXT, MD, 5 Mo maximum côté API) et bouton
   « Revenir au CV du projet ».
-- Suivi Excel dans `out/ui/suivi.xlsx` (recréé depuis `data/suivi/suivi_demo.xlsx`,
-  fichier versionné jamais modifié) ; écriture uniquement avec confirmation par message.
+- L'interface n'expose plus le suivi Excel ; la mécanique Excel reste dans le backend
+  et la CLI pour les cas d'évaluation gelés (M01/M04/M09/M10, MD01/MD02), sans changer
+  les mesures.
 - Recherche live d'offres Jooble et La bonne alternance avec repli snapshot.
 - Authentification HTTP simple par cookie de session, déconnexion, page de connexion.
 
@@ -122,14 +124,17 @@ uv run python scripts/revue_lettres.py --generer --verifier
 - **Dérive N0** : 10/40 contre 12/40 le 7 décembre (A01/A04), code inchangé.
 - **Fiabilité du critique** : 4 réponses de critique vides ou tronquées ; coût et latence
   supplémentaires sans gain de succès automatique.
-- **Render plan Free** : cold start d'environ 1 minute, disque éphémère (suivi Excel,
-  artefacts et CV importés hors conversations ne survivent pas à un redémarrage), pas de
-  montée en charge ni de comptes multiples.
+- **Render plan Free** : cold start d'environ 1 minute, disque éphémère (artefacts et
+  CV importés hors conversations ne survivent pas à un redémarrage), pas de montée en
+  charge ni de comptes multiples.
 - **Persistance** : espace partagé unique protégé par un seul couple identifiant / mot de
   passe ; SQLite local non persistant sur Render ; Turso optionnel mais recommandé pour
   conserver les conversations.
-- **Recherche live** : quota Jooble limité (environ 100 requêtes par jour), clés
-  optionnelles, repli snapshot automatique ; non mesurée par l'évaluation officielle.
+- **Recherche live** : `JOOBLE_API_KEY` optionnelle (quota gratuit d'environ 100
+  requêtes par jour, cache mémoire 10 min et plafond quotidien côté code) ;
+  `LA_BONNE_ALTERNANCE_API_KEY` requise pour le live La bonne alternance (API gratuite,
+  authentification Bearer obligatoire, 60 appels/min) ; repli snapshot automatique ; non
+  mesurée par l'évaluation officielle.
 - **Frontend** : les tests couvrent la logique (store, SSE, sync, formatage, sidebar,
   offres, Markdown, aperçu) mais pas un parcours navigateur de bout en bout.
 - Les anciennes sources de l'interface de démonstration et leurs tests restent dans le
@@ -138,6 +143,7 @@ uv run python scripts/revue_lettres.py --generer --verifier
 ## 7. Variables et secrets
 
 Toutes les variables sont documentées sans valeurs dans `.env.example` et dans
-`docs/RENDER.md`. Ne jamais committer `.env`, les tokens, ni le mot de passe de l'UI
-Render. En cas de doute : `git status`, puis recherche des motifs sensibles dans les
-fichiers suivis. Les identifiants Render sont fournis séparément.
+`docs/RENDER.md`. Ne jamais committer `.env` ni aucun token ; le seul identifiant UI
+versionné est le couple de démo jury de la section « Accès à la démo » du `README.md`.
+En cas de doute : `git status`, puis recherche des motifs sensibles dans les fichiers
+suivis.

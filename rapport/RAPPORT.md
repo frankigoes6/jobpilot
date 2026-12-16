@@ -2,7 +2,7 @@
 
 **Équipe** : Denis Vautrin, Mathis Bretonne, Frank Braud, Ing5, ECE Paris, parcours Texte  
 **Projet** : « IA générative · DATA&IA App », 16 décembre 2026  
-**Dépôt** : <https://github.com/frankigoes6/jobpilot> · **Démo** : <https://jobpilot-m0h0.onrender.com> (identifiants fournis séparément)
+**Dépôt** : <https://github.com/frankigoes6/jobpilot> · **Démo** : <https://jobpilot-m0h0.onrender.com> (identifiants dans le `README.md`)
 
 ## 1. Problème et utilisateur
 
@@ -15,7 +15,7 @@ Le produit n'est que le prétexte : l'objet du projet est la **mesure**. Quatre 
 - **N2 (agent outillé)** : boucle maison (sans LangChain ni LangGraph), 9 outils (`rechercher_offres`, `rechercher_corpus`, `consulter_offre`, `scorer_matching`, `rediger_lettre`, `verifier_lettre`, `adapter_cv`, `lire_suivi`, `mettre_a_jour_suivi`), confirmation obligatoire avant toute écriture Excel.
 - **N3 (agent critique)** : critique + autocorrection anti-hallucination des lettres (maximum 2 itérations).
 
-La reprise a ajouté une **application web FastAPI + React 19 / TypeScript / Vite / assistant-ui**, déployée sur Render (<https://jobpilot-m0h0.onrender.com>, identifiants fournis séparément) : chat en streaming SSE token par token pour N0 à N3 avec étapes d'outils, sources, artefacts et coût/tokens ; sidebar de conversations multiples et CV glissé-déposé (PDF, DOCX, TXT, MD) attaché à la conversation sans écraser `data/cv/cv.md` ; suivi Excel sandboxé dans `out/ui/suivi.xlsx` avec confirmation par message et réinitialisation ; pastilles d'offres cliquables `Oxxx` ; authentification HTTP simple par cookie de session. La **persistance partagée est optionnelle** : Turso (API Hrana HTTP) si `TURSO_DATABASE_URL` et `TURSO_AUTH_TOKEN` sont définis, sinon SQLite local `out/ui_state/jobpilot.db` (non persistant sur Render) avec repli navigateur. La **recherche live** d'offres (La bonne alternance et Jooble, cache 10 min, filtres) se replie automatiquement sur le snapshot en l'absence de clé ou en cas d'erreur ; l'évaluation reste hors live et inchangée. Le dépôt compte **175 tests backend** et **50 tests frontend** (8 fichiers), `ruff` est propre et le build Vite passe.
+La reprise a ajouté une **application web FastAPI + React 19 / TypeScript / Vite / assistant-ui**, déployée sur Render (<https://jobpilot-m0h0.onrender.com>, identifiants dans le `README.md`) : chat en streaming SSE token par token pour N0 à N3 avec étapes d'outils, sources, artefacts et coût/tokens ; sidebar de conversations multiples et CV glissé-déposé (PDF, DOCX, TXT, MD) attaché à la conversation sans écraser `data/cv/cv.md` ; pastilles d'offres cliquables `Oxxx` ; authentification HTTP simple par cookie de session. Les outils Excel de suivi restent dans le backend/CLI pour les seuls cas d'évaluation gelés (M01/M04/M09/M10, MD01/MD02) ; l'interface ne les expose plus (ni case de confirmation, ni réinitialisation). La **persistance partagée est optionnelle** : Turso (API Hrana HTTP) si `TURSO_DATABASE_URL` et `TURSO_AUTH_TOKEN` sont définis, sinon SQLite local `out/ui_state/jobpilot.db` (non persistant sur Render) avec repli navigateur. La **recherche live** d'offres (La bonne alternance et Jooble, cache 10 min, filtres) se replie automatiquement sur le snapshot en l'absence de clé ou en cas d'erreur ; l'évaluation reste hors live et inchangée. Le dépôt compte **175 tests backend** et **50 tests frontend** (8 fichiers), `ruff` est propre et le build Vite passe.
 
 ## 2. Données et licences
 
@@ -109,7 +109,7 @@ Le snapshot est versionné pour rendre l'évaluation reproductible ; l'API live 
 
 ## 7. Usage des assistants IA
 
-La reprise (application FastAPI + React, streaming SSE, mémoire conversationnelle, dépôt de CV, sandbox Excel, persistance Turso, recherche live avec repli snapshot, tests, déploiement Render, revue de code, rédaction du rapport et du script vidéo) a été réalisée avec l'assistant de codage **OpenCode** (modèle **DeepSeek V4.1 Flash**), avec vérifications humaines et appui sur `pytest`, `ruff`, `vitest`, `npm run build` et les mesures `eval.py`. Tous les chiffres du rapport sont produits par `eval/eval.py` et les CSV du dépôt ; aucune réponse d'évaluation n'est copiée d'une conversation, tous les appels passent par `src/llm/client.py` avec modèle et version journalisés. L'équipe complète cette déclaration si d'autres assistants ont été utilisés avant la reprise ; rien n'est inventé ici.
+La reprise (application FastAPI + React, streaming SSE, mémoire conversationnelle, dépôt de CV, outils Excel conservés pour l'évaluation, persistance Turso, recherche live avec repli snapshot, tests, déploiement Render, revue de code, rédaction du rapport et du script vidéo) a été réalisée avec l'assistant de codage **OpenCode** (modèle **DeepSeek V4.1 Flash**), avec vérifications humaines et appui sur `pytest`, `ruff`, `vitest`, `npm run build` et les mesures `eval.py`. Tous les chiffres du rapport sont produits par `eval/eval.py` et les CSV du dépôt ; aucune réponse d'évaluation n'est copiée d'une conversation, tous les appels passent par `src/llm/client.py` avec modèle et version journalisés. L'équipe complète cette déclaration si d'autres assistants ont été utilisés avant la reprise ; rien n'est inventé ici.
 
 ## 8. Conclusion et reproductibilité
 

@@ -92,8 +92,9 @@ CREATE TABLE IF NOT EXISTS jobpilot_conversations (
   CV attaché à la conversation ; les messages et le CV markdown sont donc conservés
   dans Turso. En cas d'indisponibilité de Turso (503), le frontend bascule en stockage
   local du navigateur et le signale dans le footer.
-- **Non persisté** : le suivi Excel sandboxé (`out/ui/suivi.xlsx`), les artefacts
-  produits et les journaux restent sur le disque local du serveur (éphémère sur Render).
+- **Non persisté** : les artefacts produits et les journaux restent sur le disque local
+  du serveur (éphémère sur Render). Le suivi Excel n'est plus exposé dans l'interface
+  (mécanique conservée côté backend/CLI pour l'évaluation).
 - **Taille** : payload JSON limité à 5 Mo par conversation ; les identifiants sont
   limités à 80 caractères (`^[A-Za-z0-9_-]{1,80}$`).
 - **Rotation des secrets** : changer `TURSO_AUTH_TOKEN` dans le dashboard Render en cas

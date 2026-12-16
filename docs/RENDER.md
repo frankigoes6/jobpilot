@@ -4,8 +4,8 @@
 
 - Application : <https://jobpilot-m0h0.onrender.com>
 - Health check : <https://jobpilot-m0h0.onrender.com/api/health>
-- Authentification : identifiants de l'UI fournis séparément (hors dépôt, jamais dans un
-  fichier versionné ou un rapport).
+- Authentification : identifiants de démo documentés dans la section « Accès à la démo »
+  du [`README.md`](../README.md).
 
 ## Architecture de déploiement
 
@@ -19,8 +19,8 @@ Le Blueprint [`render.yaml`](../render.yaml) décrit un Web Service Python nomm�
 - **Static** : FastAPI sert le build `frontend/dist` et les routes `/api/*`.
 - **Versions** : `PYTHON_VERSION=3.12.8`, `NODE_VERSION=22.14.0`.
 - **Données versionnées** : le snapshot d'offres, l'index dense, le CV du projet, les
-  fiches métiers et l'Excel de démonstration sont dans le dépôt et donc présents au
-  build. Aucun disque persistant n'est attaché.
+  fiches métiers et l'Excel de démonstration (cas d'évaluation gelés) sont dans le dépôt
+  et donc présents au build. Aucun disque persistant n'est attaché.
 
 ## Variables d'environnement
 
@@ -35,8 +35,8 @@ Le Blueprint [`render.yaml`](../render.yaml) décrit un Web Service Python nomm�
 | `JOBPILOT_COOKIE_SECURE` | Cookie `Secure` | `1` sur Render (HTTPS). |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Persistance partagée Turso | Optionnelles ; définies ensemble. |
 | `JOBPILOT_LIVE_JOBS` | Active ou désactive la recherche live | `1` sur Render ; `0` pour forcer le snapshot. |
-| `JOOBLE_API_KEY` | Recherche live Jooble | Optionnelle, quota gratuit d'environ 100 requêtes par jour. |
-| `LA_BONNE_ALTERNANCE_API_KEY` | Recherche live La bonne alternance | Optionnelle, API publique. |
+| `JOOBLE_API_KEY` | Recherche live Jooble | Optionnelle ; quota gratuit d'environ 100 requêtes par jour, cache mémoire 10 min et plafond quotidien côté code. |
+| `LA_BONNE_ALTERNANCE_API_KEY` | Recherche live La bonne alternance | Requise pour le live La bonne alternance ; API gratuite mais authentification Bearer obligatoire (60 appels/min). |
 | `JOBPILOT_DB_PATH` | Chemin SQLite local | Non défini sur Render (`out/ui_state/jobpilot.db` par défaut). |
 
 Les variables `OPENCODE_API_KEY`, `JOBPILOT_UI_USER`, `JOBPILOT_UI_PASSWORD`,
@@ -67,8 +67,7 @@ Les variables `OPENCODE_API_KEY`, `JOBPILOT_UI_USER`, `JOBPILOT_UI_PASSWORD`,
   `HttpOnly`, `SameSite=Lax`, durée 7 jours, `Secure` en HTTPS
   (`JOBPILOT_COOKIE_SECURE=1`).
 - Routes protégées : `/api/me`, `/api/chat`, `/api/conversations`, `/api/cv/extract`,
-  `/api/suivi/reset`, `/api/artefacts/*` ; `/api/health` et la page de connexion
-  restent accessibles.
+  `/api/artefacts/*` ; `/api/health` et la page de connexion restent accessibles.
 - Tous les utilisateurs connectés partagent le même espace de conversations.
 
 ## Déploiement via Blueprint (recommandé)
@@ -97,16 +96,17 @@ Créer un **Web Service** Python (plan Free) avec :
 
 - **Cold start** : le service s'endort après une période d'inactivité ; le premier accès
   peut prendre environ 1 minute.
-- **Disque éphémère** : le suivi Excel sandbox (`out/ui/suivi.xlsx`), les artefacts
-  produits et les données de session non stockées dans Turso sont perdus à chaque
-  redémarrage ou redéploiement. Les conversations et le CV attaché à une conversation
-  sont conservés si Turso est configuré.
+- **Disque éphémère** : les artefacts produits et les données de session non stockées
+  dans Turso sont perdus à chaque redémarrage ou redéploiement. Les conversations et le
+  CV attaché à une conversation sont conservés si Turso est configuré. Les outils Excel
+  de suivi restent côté backend/CLI pour l'évaluation et ne sont plus exposés dans l'UI.
 - **Ressources** : une seule instance Free, pas de montée en charge, pas de disque
   persistant, pas de sauvegarde automatique de `out/`.
 - **Sécurité** : un seul mot de passe partagé, pas de limitation de tentatives de
   connexion côté application ; ne pas réutiliser ce mot de passe ailleurs.
-- **Quotas externes** : Jooble environ 100 requêtes par jour, quota du fournisseur LLM
-  OpenCode Go ; la recherche live est mise en cache 10 minutes en mémoire.
+- **Quotas externes** : Jooble environ 100 requêtes par jour (plafond quotidien côté
+  code), La bonne alternance 60 appels par minute, quota du fournisseur LLM OpenCode Go ;
+  la recherche live est mise en cache 10 minutes en mémoire.
 - **Build** : toute modification du frontend nécessite un nouveau build Render
   (`npm ci && npm run build`).
 
