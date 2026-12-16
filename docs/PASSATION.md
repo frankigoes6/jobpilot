@@ -1,7 +1,46 @@
 # JobPilot — fiche de passation
 
+> **Encadré — Reprise du 15–16 décembre 2026 — état final**
+>
+> Le projet a été repris et finalisé dans `C:\Users\vtnde\Projets\jobpilot` (clone Git public, branche `main`). Le venv et l'index dense ne sont plus gérés hors iCloud depuis le Bureau : l'index dense est **versionné dans `data/index/`** (`embeddings_e78938140dccf5bd.npy`, `embeddings_meta.json`, `passage_ids.json`) et le code retombe dessus sans `JOBPILOT_INDEX_DIR`.
+>
+> **Fait et vérifié**
+> - Interface Gradio complète (`app.py`, `src/ui/`, `src/memoire.py` : streaming N0–N3, sources/outils/artefacts/coût, sidebar + persistance navigateur `gr.BrowserState`, CV glissé-déposé, suivi Excel sandboxé `out/ui/suivi.xlsx` avec confirmation par message) + tests.
+> - Vérifié le 16/12/2026 : `uv run pytest -q` → **122 passed** ; `uv run ruff check src eval scripts tests` → **All checks passed!**.
+> - Space Hugging Face **ZeroGPU** public : <https://twonests-jobpilot.hf.space> (`TwoNests/jobpilot`, SDK Gradio 6.33.1, Python 3.12), protégé par login Gradio (identifiants hors dépôt — ne pas les écrire ici). Secrets du Space : `OPENCODE_API_KEY`, `JOBPILOT_UI_USER`, `JOBPILOT_UI_PASSWORD`.
+> - Script de déploiement `scripts/deploy_space.py` : staging dans `out/space` par défaut, `--deploy`, `--push-secrets`, `--repo-id` (défaut `TwoNests/jobpilot`) ; le jeton HF passe par la variable d'environnement `HF_TOKEN` (`--token` est refusé).
+> - Résultats live sans cache régénérés : `results/results.csv` (160 lignes, 15/12, 0 cache), `results/results_pass3.csv` (240 lignes), `results/results_durs.csv` (54 lignes, 16/12), `results/revue_lettres.csv` (20 lignes). Synthèse dans `results/premiers_resultats.md`.
+> - Rapport 4 pages `rapport/RAPPORT.pdf` + source `rapport/RAPPORT.md` présents dans l'arbre (produits par le coder parallèle ; non vérifiés ni commités par cette passe). Script vidéo `rapport/SCRIPT_VIDEO.md` : **prévu / en cours**, absent de l'arbre au moment de cette mise à jour.
+>
+> **Livrables — état au 16/12/2026**
+>
+> | Livrable | Chemin | État |
+> | --- | --- | --- |
+> | README à jour | `README.md` | Fait |
+> | Interface Gradio | `app.py`, `src/ui/` | Fait |
+> | Space HF ZeroGPU public + auth | <https://twonests-jobpilot.hf.space> | Fait |
+> | Script de déploiement | `scripts/deploy_space.py` | Fait |
+> | Résultats live 4 niveaux | `results/results.csv` | Fait (160 lignes, sans cache) |
+> | `pass^3` N2/N3 | `results/results_pass3.csv` | Fait (240 lignes) |
+> | Jeu durci 9 cas | `results/results_durs.csv` | Fait (54 lignes) |
+> | Revue des 20 lettres | `results/revue_lettres.csv` | Partiel (verdicts auto ; double lecture humaine à faire) |
+> | Rapport 4 pages | `rapport/RAPPORT.pdf`, `rapport/RAPPORT.md` | Présent (coder parallèle ; non commité par cette passe) |
+> | Script vidéo | `rapport/SCRIPT_VIDEO.md` | Prévu / en cours (coder parallèle ; absent de l'arbre au 16/12) |
+> | Vidéo 3–5 min | — | À enregistrer par l'équipe |
+> | Tests et lint | `tests/` | Fait (122 tests, ruff propre) |
+>
+> **Reste ouvert / limites honnêtes**
+> - **Double lecture humaine indépendante** des 20 lettres : remplir `lecteur_1`, `fidelite_1`, `lecteur_2`, `fidelite_2` (et `fidelite_retenue = min(...)`, 3e lecteur en cas de désaccord) dans `results/revue_lettres.csv`. Les colonnes sont vides.
+> - **4 critiques automatiques tronquées** (`finish_reason=length`, offres O207, O192, O126, O001) : verdicts `corriger` techniques, à relire manuellement.
+> - **Faux négatifs d'heuristique** : D13, S05 (`pass^3`), SD03 (jeu durci) — réponses correctes non reconnues par la notation, pas des échecs du système.
+> - **Dérive du modèle N0** : 10/40 le 15/12 contre 12/40 le 7/12, à code inchangé (A01 et A04 répondent « Je ne sais pas. »).
+> - **Vidéo 3–5 min** à enregistrer par l'équipe.
+> - **Secrets** : `OPENCODE_API_KEY` et le token HF collés dans le chat sont à régénérer après le rendu (aucune valeur dans le dépôt).
+>
+> Les sections historiques ci-dessous (état du 15/12 au matin, chiffres du 7/12, blocage clé 401, état GitHub à 93 fichiers) sont conservées pour la traçabilité ; en cas d'écart, cet encadré et `results/premiers_resultats.md` font foi.
+
 **Destinataire** : agent (ou humain) qui reprend le projet.
-**Dernière mise à jour** : 15 décembre 2026.
+**Dernière mise à jour** : 16 décembre 2026.
 **Dépôt local** : `/Users/frank/Desktop/ing5/Gen IA/Projet` (branche `main`, pas encore de remote).
 **Échéance du rendu** : 20 décembre 2026, 23 h 59.
 
@@ -363,15 +402,16 @@ tentatives seraient identiques (même réponse sortie du cache) et le `pass^k` s
 
 ## 10. Critères de réussite du rendu
 
-- [x] Dépôt `frankigoes6/jobpilot` (public) avec l'historique complet — 93 fichiers.
-- [x] `uv run pytest -q` vert (27 tests) et `ruff` propre.
-- [ ] `results/results.csv` à jour (4 niveaux × 40 cas) — fait pour v7, à rejouer après la clé.
-- [ ] `pass^3` N2/N3 mesuré **sans cache**, avec cas instables identifiés.
-- [ ] Jeu durci exécuté et résultats archivés.
-- [ ] 20 lettres relues deux fois, `fidelite_retenue` remplie, 0 invention.
-- [ ] Rapport 4 pages avec chiffres recalculables.
-- [ ] Vidéo 3–5 min montrant la confirmation avant écriture Excel.
-- [ ] Aucun secret dans le dépôt ; clé régénérée si l'historique est partagé.
+- [x] Dépôt `frankigoes6/jobpilot` (public) avec l'historique complet — 93 fichiers au 7/12 ; nouveaux fichiers ajoutés depuis sur `main`.
+- [x] `uv run pytest -q` vert (**122 tests**) et `uv run ruff check src eval scripts tests` propre (vérifié le 16/12/2026).
+- [x] `results/results.csv` à jour (4 niveaux × 40 cas, 160 lignes, live 15/12 sans cache).
+- [x] `pass^3` N2/N3 mesuré **sans cache**, avec cas instables identifiés (`results/results_pass3.csv`, 240 lignes ; D13 et S05).
+- [x] Jeu durci exécuté et résultats archivés (`results/results_durs.csv`, 54 lignes ; N2 7/9, N3 8/9).
+- [ ] 20 lettres relues deux fois, `fidelite_retenue` remplie, 0 invention — **partiel** : pré-contrôles et verdicts auto faits (`results/revue_lettres.csv`, 0 citation inconnue/hors offre, 0 compétence non sourcée, 10 `ok` / 10 `corriger`) ; double lecture humaine encore à faire ; 4 critiques auto tronquées (O207, O192, O126, O001).
+- [x] Rapport 4 pages livré par le coder parallèle : `rapport/RAPPORT.pdf` + `rapport/RAPPORT.md` présents dans l'arbre (non vérifiés ni commités par cette passe).
+- [ ] Vidéo 3–5 min montrant la confirmation avant écriture Excel — script prévu `rapport/SCRIPT_VIDEO.md` ; vidéo à enregistrer par l'équipe.
+- [ ] Aucun secret dans le dépôt (vérifié) ; `OPENCODE_API_KEY` et token HF collés dans le chat à régénérer après le rendu — aucune valeur versionnée.
+- [x] Index dense versionné dans `data/index/` et clone de travail dans `C:\Users\vtnde\Projets\jobpilot` (plus de dépendance iCloud).
 
 ---
 
