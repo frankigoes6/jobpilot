@@ -1,0 +1,170 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --background: 0 0% 100%;
+  --foreground: 240 10% 3.9%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 3.9%;
+  --primary: 240 5.9% 10%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 240 4.8% 95.9%;
+  --secondary-foreground: 240 5.9% 10%;
+  --muted: 240 4.8% 95.9%;
+  --muted-foreground: 240 3.8% 46.1%;
+  --accent: 240 4.8% 95.9%;
+  --accent-foreground: 240 5.9% 10%;
+  --destructive: 0 72% 45%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 5.9% 90%;
+  --input: 240 5.9% 88%;
+  --ring: 240 5.9% 40%;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: 240 10% 3.9%;
+  --foreground: 0 0% 96%;
+  --card: 240 8% 6%;
+  --card-foreground: 0 0% 96%;
+  --primary: 0 0% 96%;
+  --primary-foreground: 240 5.9% 10%;
+  --secondary: 240 3.7% 15.9%;
+  --secondary-foreground: 0 0% 96%;
+  --muted: 240 3.7% 13%;
+  --muted-foreground: 240 5% 64.9%;
+  --accent: 240 3.7% 15.9%;
+  --accent-foreground: 0 0% 96%;
+  --destructive: 0 62% 55%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 3.7% 15.9%;
+  --input: 240 3.7% 20%;
+  --ring: 240 4.9% 60%;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+      "Helvetica Neue", Arial, sans-serif;
+  }
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+}
+
+/* Scrollbar discrète */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--border)) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Rendu Markdown (réponses assistant) */
+.markdown {
+  @apply text-[15px] leading-relaxed;
+  overflow-wrap: anywhere;
+}
+.markdown > * + * {
+  @apply mt-3;
+}
+.markdown h1 {
+  @apply mt-5 text-xl font-semibold tracking-tight;
+}
+.markdown h2 {
+  @apply mt-5 text-lg font-semibold tracking-tight;
+}
+.markdown h3 {
+  @apply mt-4 text-base font-semibold;
+}
+.markdown p {
+  @apply whitespace-pre-wrap;
+}
+.markdown a {
+  @apply font-medium underline underline-offset-2;
+}
+.markdown strong {
+  @apply font-semibold;
+}
+.markdown ul {
+  @apply list-disc space-y-1 pl-5;
+}
+.markdown ol {
+  @apply list-decimal space-y-1 pl-5;
+}
+.markdown li > p {
+  @apply inline;
+}
+.markdown blockquote {
+  @apply border-l-2 border-border pl-3 text-muted-foreground;
+}
+.markdown code {
+  @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em];
+}
+.markdown pre {
+  @apply overflow-x-auto rounded-lg border border-border bg-muted p-3;
+}
+.markdown pre code {
+  @apply bg-transparent p-0 text-[0.85em];
+}
+.markdown table {
+  @apply block w-full overflow-x-auto border-collapse text-sm;
+}
+.markdown th,
+.markdown td {
+  @apply border border-border px-2.5 py-1.5 text-left align-top;
+}
+.markdown th {
+  @apply bg-muted font-semibold;
+}
+.markdown hr {
+  @apply my-4 border-border;
+}
+
+.markdown-streaming > :last-child::after {
+  content: "▍";
+  margin-left: 2px;
+  animation: blink 1s steps(2, start) infinite;
+  color: hsl(var(--muted-foreground));
+}
+.markdown-curseur {
+  display: inline-block;
+  animation: blink 1s steps(2, start) infinite;
+  color: hsl(var(--muted-foreground));
+}
+
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spinner {
+  animation: spin 0.8s linear infinite;
+}

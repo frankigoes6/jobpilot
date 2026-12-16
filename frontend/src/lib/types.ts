@@ -1,0 +1,120 @@
+export type Role = "user" | "assistant";
+
+export interface ChatMessage {
+  role: Role;
+  content: string;
+}
+
+export interface ConversationCv {
+  nom: string;
+  markdown: string;
+}
+
+export interface Conversation {
+  id: string;
+  titre: string;
+  messages: ChatMessage[];
+  memoire: ChatMessage[];
+  resume: string;
+  cv: ConversationCv | null;
+}
+
+export interface Etat {
+  conversations: Record<string, Conversation>;
+  active_id: string;
+  compteur: number;
+}
+
+export type Niveau = 0 | 1 | 2 | 3;
+
+export const NIVEAUX: { valeur: Niveau; libelle: string }[] = [
+  { valeur: 0, libelle: "N0 — LLM seul" },
+  { valeur: 1, libelle: "N1 — RAG" },
+  { valeur: 2, libelle: "N2 — Agent outils" },
+  { valeur: 3, libelle: "N3 — Agent + critique" },
+];
+
+export interface SourceItem {
+  id: string;
+  extrait: string;
+}
+
+export interface FichierArtefact {
+  chemin: string;
+  nom: string;
+  url: string;
+}
+
+export interface Meta {
+  sources: SourceItem[];
+  outils: string[];
+  artefacts: string[];
+  fichiers: FichierArtefact[];
+  tokens_in: number;
+  tokens_out: number;
+  cout_usd: number;
+  latence_s: number;
+  modele: string;
+  niveau: number;
+  abstention: boolean;
+  confirmation_demandee: boolean;
+  erreur: string;
+}
+
+export interface MetaStockee extends Meta {
+  etapes?: Etape[];
+}
+
+/** Index de message (en chaîne) -> métadonnées du tour assistant. */
+export type MetasConv = Record<string, MetaStockee>;
+export type Metas = Record<string, MetasConv>;
+
+export type OutilStatut = "debut" | "ok" | "refus" | "erreur";
+
+export interface EtapeOutil {
+  nom: string;
+  statut: OutilStatut;
+  resume: string;
+  arguments?: Record<string, unknown>;
+}
+
+export type Etape =
+  | { type: "statut"; texte: string }
+  | ({ type: "outil" } & EtapeOutil);
+
+export interface FinData {
+  etat: Etat | null;
+  conv_id: string;
+  message: string;
+  footer: string;
+  meta: Meta;
+  erreur: string;
+}
+
+export interface Live {
+  convId: string;
+  assistant: string;
+  etapes: Etape[];
+  erreur: string;
+  running: boolean;
+}
+
+/** Message tel que consommé par le runtime assistant-ui. */
+export interface UiMessage {
+  id: string;
+  role: Role;
+  content: string;
+  streaming: boolean;
+  etapes: Etape[];
+  extras: MetaStockee | null;
+  erreur: string;
+}
+
+export interface MessageCustom {
+  streaming?: boolean;
+  etapes?: Etape[];
+  extras?: MetaStockee | null;
+  erreur?: string;
+}
+
+export type Theme = "light" | "dark";
