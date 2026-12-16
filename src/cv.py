@@ -34,7 +34,7 @@ def passages_cv(texte_ou_markdown: str) -> list[PassageDoc]:
     _, sections = sections_markdown(texte_ou_markdown)
     passages: list[PassageDoc] = []
     for numero, (section, contenu) in enumerate(sections, start=1):
-        texte = f"CV — {section}. {contenu}"
+        texte = f"CV - {section}. {contenu}"
         passages.append(
             PassageDoc(
                 id=f"CV§{numero}",

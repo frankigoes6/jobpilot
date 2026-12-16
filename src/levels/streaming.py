@@ -40,7 +40,7 @@ def _resume_debut(nom: str, arguments: dict[str, Any]) -> str:
             cible = f"{cible} → {arguments['statut']}"
     if not cible:
         return nom[:300]
-    return f"{nom} — {cible}"[:300]
+    return f"{nom} : {cible}"[:300]
 
 
 def _resume_fin(nom: str, resultat: dict[str, Any]) -> str:
@@ -57,7 +57,7 @@ def _resume_fin(nom: str, resultat: dict[str, Any]) -> str:
         return f"{len(resultat.get('passages') or [])} passage(s)"[:300]
     if nom == "consulter_offre":
         parties = [str(resultat.get("offre_id", "")), str(resultat.get("titre", ""))]
-        return (" — ".join(partie for partie in parties if partie) or "ok")[:300]
+        return (" : ".join(partie for partie in parties if partie) or "ok")[:300]
     if nom == "scorer_matching":
         return f"{len(resultat.get('classement') or [])} offre(s) classée(s)"[:300]
     if nom == "lire_suivi":

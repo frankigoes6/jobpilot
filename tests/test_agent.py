@@ -147,5 +147,5 @@ def test_adapter_cv_produit_docx_et_rapport_sans_invention(contexte) -> None:
     assert Path(resultat["docx"]).exists()
     assert Path(resultat["rapport_ats"]).exists()
     rapport = Path(resultat["rapport_ats"]).read_text(encoding="utf-8")
-    assert "Absentes du CV — non ajoutées" in rapport
+    assert "Absentes du CV (non ajoutées)" in rapport
     assert "Aucun ajout" in rapport

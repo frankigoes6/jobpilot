@@ -5,7 +5,7 @@ from src.sources.base import SourceAdapter
 
 
 class AdzunaSource(SourceAdapter):
-    """Stub — source non retenue faute de clé.
+    """Stub - source non retenue faute de clé.
 
     Pour l'activer : renseigner ADZUNA_APP_ID / ADZUNA_APP_KEY dans .env,
     implémenter `search` sur https://api.adzuna.com/v1/api/jobs/fr/search/{page}

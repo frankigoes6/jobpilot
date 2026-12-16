@@ -2,6 +2,6 @@
  "modele": "qwen3-embedding-8b",
  "n_passages": 604,
  "dimension": 4096,
- "empreinte_passages": "e78938140dccf5bd",
- "fichier": "embeddings_e78938140dccf5bd.npy"
+ "empreinte_passages": "b09bae2be1d04d0a",
+ "fichier": "embeddings_b09bae2be1d04d0a.npy"
 }

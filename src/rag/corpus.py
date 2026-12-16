@@ -143,7 +143,7 @@ def construire_passages(
         titre, sections = sections_markdown(fichier.read_text(encoding="utf-8"))
         docs.append({"doc_id": code, "type": "fiche", "titre": titre or fichier.stem})
         for numero, (section, contenu) in enumerate(sections, start=1):
-            texte = f"{titre} — {section}. {contenu}" if titre else contenu
+            texte = f"{titre} - {section}. {contenu}" if titre else contenu
             passages.append(
                 PassageDoc(
                     id=f"{code}§{numero}",

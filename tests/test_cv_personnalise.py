@@ -166,10 +166,10 @@ def test_contexte_agent_cv_personnalise_et_defaut(tmp_path, base) -> None:
     docx_path = Path(resultat["docx"])
     assert docx_path.exists()
     texte_docx = "\n".join(p.text for p in Document(docx_path).paragraphs)
-    assert "Camille Martin — CV adapté" in texte_docx
+    assert "Camille Martin - CV adapté" in texte_docx
     assert "Mathis Bretonne" not in texte_docx
     rapport = Path(resultat["rapport_ats"]).read_text(encoding="utf-8")
-    assert "Absentes du CV — non ajoutées" in rapport
+    assert "Absentes du CV (non ajoutées)" in rapport
     assert "Aucun ajout" in rapport
     assert "CV utilisé pour la conversation (CV importé)" in rapport
     for competence in resultat["competences_absentes"]:
@@ -190,7 +190,7 @@ def test_contexte_agent_cv_personnalise_et_defaut(tmp_path, base) -> None:
     texte_defaut = "\n".join(
         p.text for p in Document(resultat_defaut["docx"]).paragraphs
     )
-    assert "Mathis Bretonne — CV adapté" in texte_defaut
+    assert "Mathis Bretonne - CV adapté" in texte_defaut
     assert "Camille Martin" not in texte_defaut
     rapport_defaut = Path(resultat_defaut["rapport_ats"]).read_text(encoding="utf-8")
     assert "data/cv/cv.md" in rapport_defaut

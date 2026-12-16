@@ -499,7 +499,7 @@ CONSIGNES :
     dossier.mkdir(parents=True, exist_ok=True)
     chemin = dossier / f"{code}_lettre.md"
     chemin.write_text(
-        f"# Lettre — {code} — {offre.titre}\n\n{resultat.text}\n",
+        f"# Lettre - {code} - {offre.titre}\n\n{resultat.text}\n",
         encoding="utf-8",
     )
 
@@ -593,7 +593,7 @@ Réponds : {{"verdict": "ok" ou "corriger", "problemes": ["..."]}}"""
             problemes.append("critique LLM indisponible (réponse vide)")
     except json.JSONDecodeError as exc:
         problemes.append(f"critique LLM illisible : {exc}")
-    except Exception as exc:  # noqa: BLE001 — le rapport doit être produit malgré tout
+    except Exception as exc:  # noqa: BLE001 - le rapport doit être produit malgré tout
         problemes.append(f"critique LLM en échec : {type(exc).__name__}")
 
     problemes = list(
@@ -606,7 +606,7 @@ Réponds : {{"verdict": "ok" ou "corriger", "problemes": ["..."]}}"""
     dossier = ctx.sortie_dir / "lettres"
     rapport = dossier / f"{code}_verification.md"
     rapport.write_text(
-        "# Vérification — "
+        "# Vérification - "
         f"{code}\n\n```json\n{json.dumps(verdict, ensure_ascii=False, indent=1)}\n```\n",
         encoding="utf-8",
     )
@@ -666,10 +666,10 @@ def adapter_cv(ctx: ContexteAgent, offre_id: str) -> dict[str, Any]:
         )
 
     document = Document()
-    document.add_heading(f"{ctx.profil.nom or 'Candidat'} — CV adapté", level=0)
+    document.add_heading(f"{ctx.profil.nom or 'Candidat'} - CV adapté", level=0)
     contact = sections.get("Contacts", [])
     if contact:
-        document.add_paragraph(" — ".join(contact[:2]))
+        document.add_paragraph(" - ".join(contact[:2]))
 
     for nom, lignes in sections.items():
         if nom in ("Contacts", "presentation"):
@@ -685,9 +685,9 @@ def adapter_cv(ctx: ContexteAgent, offre_id: str) -> dict[str, Any]:
 
     rapport = dossier / f"{code}_ats_report.md"
     rapport.write_text(
-        f"""# Rapport ATS — {code}
+        f"""# Rapport ATS - {code}
 
-**Offre** : {offre.titre} — {offre.entreprise} ({offre.ville})
+**Offre** : {offre.titre} - {offre.entreprise} ({offre.ville})
 **Contrat** : {inferer_contrat(offre)}
 
 ## Compétences demandées par l'offre
@@ -696,7 +696,7 @@ def adapter_cv(ctx: ContexteAgent, offre_id: str) -> dict[str, Any]:
 ## Présentes dans le CV
 {", ".join(presentes) or "aucune"}
 
-## Absentes du CV — non ajoutées
+## Absentes du CV (non ajoutées)
 {", ".join(absentes) or "aucune"}
 
 ## Modifications
@@ -902,5 +902,5 @@ def executer(ctx: ContexteAgent, nom: str, arguments: dict[str, Any]) -> dict[st
         return outil(ctx, **arguments)
     except TypeError as exc:
         return {"erreur": f"arguments invalides pour {nom} : {exc}"}
-    except Exception as exc:  # noqa: BLE001 — l'agent doit voir l'erreur, pas planter
+    except Exception as exc:  # noqa: BLE001 - l'agent doit voir l'erreur, pas planter
         return {"erreur": f"{type(exc).__name__} : {exc}"}
