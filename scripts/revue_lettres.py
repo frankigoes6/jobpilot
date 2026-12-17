@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Prépare la revue des 20 lettres (double lecture humaine + pré-contrôles).
+"""Prépare la revue des 20 lettres (double lecture indépendante + pré-contrôles).
 
 Le script ne remplace pas les lecteurs : il produit une grille CSV où deux
-personnes notent indépendamment la fidélité de chaque lettre, et il pré-remplit
-les contrôles automatiques (citations existantes, citations hors offre,
-compétences non sourcées).
+lecteurs indépendants (humains ou assistés par IA) notent la fidélité de chaque
+lettre, et il pré-remplit les contrôles automatiques (citations existantes,
+citations hors offre, compétences non sourcées).
 
 Deux modes :
 - hors ligne (défaut) : utilise les lettres déjà présentes dans `out/` ;
@@ -68,9 +68,38 @@ COLONNES = [
     "lecteur_2",
     "fidelite_2",
     "commentaire_2",
+    "arbitre",
+    "fidelite_arbitre",
+    "commentaire_arbitre",
     "accord",
     "fidelite_retenue",
 ]
+
+COLONNES_REVUE = [
+    "lecteur_1",
+    "fidelite_1",
+    "commentaire_1",
+    "lecteur_2",
+    "fidelite_2",
+    "commentaire_2",
+    "arbitre",
+    "fidelite_arbitre",
+    "commentaire_arbitre",
+    "accord",
+    "fidelite_retenue",
+]
+
+
+def charger_revue_existante(chemin: Path) -> dict[str, dict[str, str]]:
+    """Conserve les annotations déjà saisies quand la grille est régénérée."""
+    if not chemin.exists():
+        return {}
+    with chemin.open(newline="", encoding="utf-8") as handle:
+        return {
+            ligne["offre_id"]: {cle: ligne.get(cle, "") for cle in COLONNES_REVUE}
+            for ligne in csv.DictReader(handle)
+            if ligne.get("offre_id")
+        }
 
 
 def construire_contexte() -> ContexteAgent:
@@ -165,6 +194,7 @@ def main() -> int:
         ctx.client = LLMClient()
 
     classement = meilleures_offres(ctx, args.limite)
+    revue_existante = charger_revue_existante(args.sortie)
     lignes = []
     for resultat in classement:
         code = next(
@@ -203,14 +233,10 @@ def main() -> int:
                 "score": resultat.score,
                 "chemin_lettre": str(chemin.relative_to(ROOT)),
                 **analyse,
-                "lecteur_1": "",
-                "fidelite_1": "",
-                "commentaire_1": "",
-                "lecteur_2": "",
-                "fidelite_2": "",
-                "commentaire_2": "",
-                "accord": "",
-                "fidelite_retenue": "",
+                **{
+                    cle: revue_existante.get(code, {}).get(cle, "")
+                    for cle in COLONNES_REVUE
+                },
             }
         )
 
@@ -227,29 +253,33 @@ def main() -> int:
     resume.write_text(
         f"""# Revue des lettres — état de préparation
 
-- Date : 2026-12-15
+- Date : {date.today().isoformat()}
 - Lettres trouvées : **{len(lignes)} / {args.limite}**
-- Grille : `{args.sortie.relative_to(ROOT)}`
+- Grille : `{args.sortie.resolve().relative_to(ROOT)}`
 - Génération : {'oui' if args.generer else 'non (mode hors ligne)'}
 - Critique LLM : {'oui' if args.verifier else 'non'}
 
-## Protocole de double lecture
+## Protocole de double lecture indépendante
 
-1. Deux lecteurs notent **indépendamment** chaque lettre, sans se concerter.
+1. Deux lecteurs indépendants (humains ou assistés par IA) notent chaque lettre,
+   sans se concerter. Les lecteurs IA sont explicitement signalés comme non humains.
 2. Échelle de fidélité : **2** = chaque affirmation est soutenue par une citation
    correcte ; **1** = tout est soutenu mais une formulation dépasse la source ;
    **0** = au moins une affirmation inventée ou une citation incorrecte.
-3. `fidelite_retenue = min(fidelite_1, fidelite_2)` : le désaccord est conservateur.
-4. En cas de désaccord, un troisième lecteur tranche et la ligne est datée.
+3. `accord` vaut `oui` si les deux notes sont identiques, `non` sinon.
+4. En cas de désaccord, un troisième lecteur indépendant arbitre et sa note est
+   retenue dans `fidelite_retenue` (`fidelite_arbitre`). En cas d'accord,
+   `fidelite_retenue` reprend la note commune et l'arbitrage reste vide.
 5. Le critère de la fiche de thème est **0 affirmation non sourcée sur les 20 lettres**.
 
 Les colonnes `verdict_auto` et `problemes_auto` sont des **pré-contrôles**, pas la
-double lecture : ils détectent les citations inexistantes ou hors offre et les
-compétences absentes du CV et de l'offre. Ils ne remplacent pas un lecteur humain.
+revue indépendante : ils détectent les citations inexistantes ou hors offre et les
+compétences absentes du CV et de l'offre. Ils ne remplacent pas un lecteur humain
+ou IA indépendant.
 """,
         encoding="utf-8",
     )
-    print(f"✅ {len(lignes)} lettres dans {args.sortie.relative_to(ROOT)}")
+    print(f"✅ {len(lignes)} lettres dans {args.sortie.resolve().relative_to(ROOT)}")
     print(f"   synthèse : {resume.relative_to(ROOT)}")
     return 0
 
