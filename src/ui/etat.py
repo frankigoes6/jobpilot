@@ -208,9 +208,12 @@ def preparer_tour(
     memoire: list[dict[str, str]],
     resume: str,
     question: str,
+    reasoning_effort: str | None = None,
 ) -> tuple[list[dict[str, str]], str]:
     """Prépare historique (messages avant la question) et résumé pour un tour."""
     memoire_propre = _messages_valides(memoire)
     messages = [*memoire_propre, {"role": "user", "content": str(question)}]
-    recent, nouveau_resume = preparer_conversation(client, messages, str(resume or ""))
+    recent, nouveau_resume = preparer_conversation(
+        client, messages, str(resume or ""), reasoning_effort=reasoning_effort
+    )
     return recent[:-1], nouveau_resume

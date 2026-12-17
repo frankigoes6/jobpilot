@@ -25,6 +25,7 @@ OUTILS_SUIVI = {"lire_suivi", "mettre_a_jour_suivi"}
 from src.citations import est_abstention, extraire_citations
 from src.config import settings as default_settings
 from src.levels.common import SYSTEM_PROMPT, prompt_n1
+from src.llm.client import normaliser_effort_raisonnement
 from src.memoire import construire_messages
 from src.offres_meta import collecter_offres
 from src.schemas import Citation, ReponseRAG
@@ -60,12 +61,14 @@ def _n0_en_flux(
     historique: list[dict[str, str]] | None,
     resume: str,
     max_tokens: int,
+    reasoning_effort: str = "low",
 ) -> Iterator[dict[str, Any]]:
     messages = construire_messages(SYSTEM_PROMPT, question, historique, resume)
     resultat = yield from _diffuser(
         client,
         messages,
         max_tokens=max_tokens,
+        reasoning_effort=normaliser_effort_raisonnement(reasoning_effort),
         tags={"niveau": 0, "flux": True},
     )
     yield {
@@ -98,6 +101,7 @@ def _n1_en_flux(
     historique: list[dict[str, str]] | None,
     resume: str,
     max_tokens: int,
+    reasoning_effort: str = "low",
 ) -> Iterator[dict[str, Any]]:
     yield {"type": "statut", "texte": "Recherche des passages…"}
     resultats = retriever.search(question, k=k)
@@ -109,6 +113,7 @@ def _n1_en_flux(
         client,
         messages,
         max_tokens=max_tokens,
+        reasoning_effort=normaliser_effort_raisonnement(reasoning_effort),
         tags={"niveau": 1, "flux": True},
     )
     connus = {resultat_p.passage.id for resultat_p in resultats}
@@ -148,7 +153,10 @@ def _n2_en_flux(
     max_steps: int,
     max_tokens: int,
     inclure_suivi: bool = True,
+    reasoning_effort: str = "low",
 ) -> Generator[dict[str, Any], None, tuple[Trace, ReponseRAG]]:
+    effort = normaliser_effort_raisonnement(reasoning_effort)
+    ctx.reasoning_effort = effort
     if ctx.client is None:
         ctx.client = client
     systeme = SYSTEME_AGENT if inclure_suivi else SYSTEME_AGENT_SANS_SUIVI
@@ -180,6 +188,7 @@ def _n2_en_flux(
             tools=outils,
             tool_choice="auto",
             max_tokens=max_tokens,
+            reasoning_effort=effort,
             tags={"niveau": 2, "etape": etape, "flux": True},
         )
         tokens_in += resultat.tokens_in
@@ -358,6 +367,7 @@ def _n2_public(
     max_steps: int,
     max_tokens: int,
     inclure_suivi: bool = True,
+    reasoning_effort: str = "low",
 ) -> Iterator[dict[str, Any]]:
     _trace, reponse = yield from _n2_en_flux(
         client,
@@ -368,6 +378,7 @@ def _n2_public(
         max_steps=max_steps,
         max_tokens=max_tokens,
         inclure_suivi=inclure_suivi,
+        reasoning_effort=reasoning_effort,
     )
     yield {"type": "fin", "reponse": reponse}
 
@@ -382,6 +393,7 @@ def _n3_en_flux(
     max_steps: int,
     max_tokens: int,
     inclure_suivi: bool = True,
+    reasoning_effort: str = "low",
 ) -> Iterator[dict[str, Any]]:
     trace, base = yield from _n2_en_flux(
         client,
@@ -392,6 +404,7 @@ def _n3_en_flux(
         max_steps=max_steps,
         max_tokens=max_tokens,
         inclure_suivi=inclure_suivi,
+        reasoning_effort=reasoning_effort,
     )
     base.niveau = 3
     lettres = list(dict.fromkeys(trace.lettres))
@@ -424,6 +437,7 @@ def repondre_en_flux(
     max_steps: int = 16,
     max_tokens: int | None = None,
     inclure_suivi: bool = True,
+    reasoning_effort: str | None = None,
 ) -> Iterator[dict[str, Any]]:
     if niveau not in (0, 1, 2, 3):
         raise ValueError(f"niveau inconnu : {niveau}")
@@ -432,12 +446,18 @@ def repondre_en_flux(
     if niveau in (2, 3) and ctx is None:
         raise ValueError(f"ctx requis pour le niveau {niveau}")
 
+    effort = normaliser_effort_raisonnement(reasoning_effort)
     defaut = default_settings.max_tokens_answer if niveau in (0, 1) else 1200
     mt = max_tokens or defaut
 
     if niveau == 0:
         return _n0_en_flux(
-            client, question, historique=historique, resume=resume, max_tokens=mt
+            client,
+            question,
+            historique=historique,
+            resume=resume,
+            max_tokens=mt,
+            reasoning_effort=effort,
         )
     if niveau == 1:
         return _n1_en_flux(
@@ -448,6 +468,7 @@ def repondre_en_flux(
             historique=historique,
             resume=resume,
             max_tokens=mt,
+            reasoning_effort=effort,
         )
     if niveau == 2:
         return _n2_public(
@@ -459,6 +480,7 @@ def repondre_en_flux(
             max_steps=max_steps,
             max_tokens=mt,
             inclure_suivi=inclure_suivi,
+            reasoning_effort=effort,
         )
     return _n3_en_flux(
         client,
@@ -469,4 +491,5 @@ def repondre_en_flux(
         max_steps=max_steps,
         max_tokens=mt,
         inclure_suivi=inclure_suivi,
+        reasoning_effort=effort,
     )

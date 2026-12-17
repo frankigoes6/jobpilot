@@ -7,6 +7,7 @@ from typing import Any
 
 from src.config import ROOT
 from src.documents.modeles import normaliser_template_cv, normaliser_template_lettre
+from src.llm.client import normaliser_effort_raisonnement
 from src.offres_meta import normaliser_offres
 from src.ui import etat as etat_mod
 
@@ -242,8 +243,10 @@ def executer_tour(
     avec_footer: bool = True,
     template_cv: str | None = None,
     template_lettre: str | None = None,
+    reasoning_effort: str | None = None,
 ) -> Iterator[dict[str, Any]]:
     """Orchestre un tour de chat et produit les mises à jour pour l'UI."""
+    effort = normaliser_effort_raisonnement(reasoning_effort)
     etat = etat_mod.normaliser_etat(etat)
     question = str(question or "").strip()
     if not question:
@@ -321,7 +324,7 @@ def executer_tour(
 
     try:
         historique, nouveau_resume = etat_mod.preparer_tour(
-            client, memoire_avant, resume_avant, question
+            client, memoire_avant, resume_avant, question, reasoning_effort=effort
         )
         recent = [*historique, {"role": "user", "content": question}]
 
@@ -349,6 +352,7 @@ def executer_tour(
             base_codes_live=_base_codes_live(ressources.passages),
             template_cv=normaliser_template_cv(template_cv),
             template_lettre=normaliser_template_lettre(template_lettre),
+            reasoning_effort=effort,
         )
         if ctx.recherche_live is None:
             from src.sources.live import obtenir_recherche_live
@@ -364,6 +368,7 @@ def executer_tour(
             historique=historique,
             resume=nouveau_resume,
             inclure_suivi=False,
+            reasoning_effort=effort,
         ):
             type_ev = evenement.get("type")
             if type_ev == "token":

@@ -19,6 +19,16 @@ from src.llm.cache import DiskCache
 # Prix liste DeepSeek V4.1 Flash 1017 (USD / million de tokens).
 PRIX = {"input": 0.15, "output": 0.60, "cache_read": 0.003}
 
+EFFORTS_RAISONNEMENT = ("low", "medium", "high")
+
+
+def normaliser_effort_raisonnement(valeur: Any) -> str:
+    if isinstance(valeur, str):
+        effort = valeur.strip().lower()
+        if effort in EFFORTS_RAISONNEMENT:
+            return effort
+    return "low"
+
 
 def _facteur_heure(moment: datetime) -> float:
     """Majoration ×2 en semaine, 01:00-04:00 et 06:00-10:00 UTC."""

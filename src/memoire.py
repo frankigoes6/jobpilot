@@ -32,6 +32,7 @@ def fusionner_resume(
     messages: list[dict[str, str]],
     *,
     tags: dict[str, Any] | None = None,
+    reasoning_effort: str | None = None,
 ) -> str | None:
     """Fusionne l'ancien résumé et des messages hors fenêtre en un nouveau résumé.
 
@@ -58,12 +59,14 @@ def fusionner_resume(
         {"role": "system", "content": PROMPT_RESUME_SYSTEME},
         {"role": "user", "content": prompt},
     ]
+    kwargs: dict[str, Any] = {
+        "max_tokens": 400,
+        "tags": {"memoire": True, **(tags or {})},
+    }
+    if reasoning_effort is not None:
+        kwargs["reasoning_effort"] = reasoning_effort
     try:
-        resultat = client.chat(
-            messages_llm,
-            max_tokens=400,
-            tags={"memoire": True, **(tags or {})},
-        )
+        resultat = client.chat(messages_llm, **kwargs)
         texte = (resultat.text or "").strip()
     except Exception as exc:  # noqa: BLE001 - la mémoire ne doit jamais bloquer la réponse
         logger.warning("Fusion du résumé mémoire échouée : %s", type(exc).__name__)
@@ -75,6 +78,8 @@ def preparer_conversation(
     client: Any | None,
     messages: list[dict[str, str]],
     resume: str,
+    *,
+    reasoning_effort: str | None = None,
 ) -> tuple[list[dict[str, str]], str]:
     """Sépare la fenêtre récente des messages à résumer.
 
@@ -91,7 +96,9 @@ def preparer_conversation(
         return list(messages), resume
 
     try:
-        nouveau_resume = fusionner_resume(client, resume, depassement)
+        nouveau_resume = fusionner_resume(
+            client, resume, depassement, reasoning_effort=reasoning_effort
+        )
     except Exception as exc:  # noqa: BLE001 - défense si le client contourne fusionner_resume
         logger.warning("Compression mémoire échouée : %s", type(exc).__name__)
         nouveau_resume = None

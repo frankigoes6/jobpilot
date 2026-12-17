@@ -11,6 +11,7 @@ from src.agent.tools import (
     outils_pour,
 )
 from src.citations import extraire_citations
+from src.llm.client import normaliser_effort_raisonnement
 from src.memoire import construire_messages
 from src.offres_meta import collecter_offres
 from src.rag.tokenize import normaliser
@@ -117,6 +118,9 @@ class AgentN2:
                 tools=outils_pour(bool(getattr(self.ctx, "repli_snapshot", True))),
                 tool_choice="auto",
                 max_tokens=self.max_tokens,
+                reasoning_effort=normaliser_effort_raisonnement(
+                    getattr(self.ctx, "reasoning_effort", "low")
+                ),
                 tags={"niveau": 2, "etape": etape},
             )
             tokens_in += resultat.tokens_in

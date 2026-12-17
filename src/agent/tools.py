@@ -35,6 +35,7 @@ from src.documents import (
     rendre_lettre_docx,
     reordonner_competences,
 )
+from src.llm.client import normaliser_effort_raisonnement
 from src.matching import (
     PoidsMatching,
     charger_poids,
@@ -93,12 +94,14 @@ class ContexteAgent:
     base_codes_live: int = 0
     template_cv: str = TEMPLATE_CV_DEFAUT
     template_lettre: str = TEMPLATE_LETTRE_DEFAUT
+    reasoning_effort: str = "low"
     _codes: list[str] = field(default_factory=list, repr=False)
     _bm25: BM25 | None = field(default=None, repr=False)
     _cache_outils: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
     _ajouts_live: int = field(default=0, repr=False)
 
     def __post_init__(self) -> None:
+        self.reasoning_effort = normaliser_effort_raisonnement(self.reasoning_effort)
         self.template_cv = normaliser_template_cv(self.template_cv)
         self.template_lettre = normaliser_template_lettre(self.template_lettre)
         if self.cv_markdown is not None:
@@ -636,7 +639,9 @@ CONSIGNES :
             {"role": "user", "content": prompt},
         ],
         max_tokens=settings.max_tokens_letter,
-        reasoning_effort="low",
+        reasoning_effort=normaliser_effort_raisonnement(
+            getattr(ctx, "reasoning_effort", "low")
+        ),
         tags={"outil": "rediger_lettre", "offre": code},
     )
     if not resultat.text.strip():
@@ -839,7 +844,9 @@ Réponds : {{"verdict": "ok" ou "corriger", "problemes": [{{"bloc_id": "B2", "ci
                 {"role": "user", "content": prompt},
             ],
             max_tokens=min(settings.max_tokens_critic, 2500),
-            reasoning_effort="low",
+            reasoning_effort=normaliser_effort_raisonnement(
+                getattr(ctx, "reasoning_effort", "low")
+            ),
             response_format={"type": "json_object"},
             tags={"outil": "verifier_lettre", "offre": code},
         )
@@ -1182,7 +1189,9 @@ valides et supprime ou corrige celles signalées. Retourne exactement {{"operati
                 {"role": "user", "content": prompt},
             ],
             max_tokens=min(settings.max_tokens_critic, 2000),
-            reasoning_effort="low",
+            reasoning_effort=normaliser_effort_raisonnement(
+                getattr(ctx, "reasoning_effort", "low")
+            ),
             response_format={"type": "json_object"},
             tags={"outil": "proposer_patchs_lettre", "offre": code},
         )
