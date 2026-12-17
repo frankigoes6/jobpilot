@@ -107,18 +107,26 @@ export function Sidebar({
         aria-label="Barre latérale"
         inert={repliee && !ouvertMobile ? true : undefined}
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-[300px] max-w-[85vw] flex-col border-r border-border bg-background shadow-xl transition-all duration-200 md:static md:z-auto md:max-w-none md:shrink-0 md:translate-x-0 md:overflow-hidden md:bg-muted/30 md:shadow-none",
+          "fixed inset-y-0 left-0 z-40 flex w-[300px] max-w-[85vw] flex-col border-r-2 border-line bg-card transition-all duration-200 md:static md:z-auto md:max-w-none md:shrink-0 md:translate-x-0 md:overflow-hidden md:shadow-none",
           repliee ? "md:w-0 md:invisible md:opacity-0" : "md:w-[280px] md:opacity-100",
-          ouvertMobile ? "translate-x-0" : "-translate-x-full max-md:invisible",
+          ouvertMobile ? "translate-x-0 shadow-hard-lg" : "-translate-x-full max-md:invisible",
         )}
       >
         <div className="flex min-h-0 min-w-[280px] flex-1 flex-col">
-        <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Logo className="h-4 w-4" />
+        <div className="airmail shrink-0" aria-hidden="true" />
+        <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] border-2 border-line bg-bleu text-white shadow-hard-sm">
+              <Logo className="h-5 w-5" />
             </div>
-            <span className="text-base font-semibold tracking-tight">JobPilot</span>
+            <div className="min-w-0">
+              <span className="block font-display text-base font-extrabold uppercase leading-none tracking-tight">
+                JobPilot
+              </span>
+              <span className="mt-1 inline-block rounded-[2px] border border-encre bg-jaune px-1 font-mono text-[8.5px] font-bold leading-[13px] tracking-wide text-encre">
+                VOL. JP-040
+              </span>
+            </div>
           </div>
           <div className="flex items-center gap-1">
             <Button
@@ -146,14 +154,18 @@ export function Sidebar({
         </div>
 
         <div className="px-4 pb-3 pt-1">
-          <Button className="w-full justify-start" onClick={onNouvelle}>
+          <Button
+            variant="secondary"
+            className="h-10 w-full justify-start shadow-[3px_3px_0_#1D4ED8]"
+            onClick={onNouvelle}
+          >
             <Icon nom="plus" />
             Nouvelle conversation
           </Button>
         </div>
 
         <nav aria-label="Conversations" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-          <ul className="space-y-0.5">
+          <ul className="space-y-1.5">
             {conversations.map((conv) => {
               const estActive = conv.id === etat.active_id;
               const dernier = conv.messages[conv.messages.length - 1];
@@ -162,31 +174,43 @@ export function Sidebar({
                 <li
                   key={conv.id}
                   className={cn(
-                    "group flex items-center gap-1 rounded-lg pr-1 transition-colors",
-                    estActive ? "bg-accent" : "hover:bg-accent/60",
+                    "group flex items-center gap-1 rounded-[5px] border-2 pr-1 transition-colors",
+                    estActive
+                      ? "border-line bg-jaune text-encre shadow-hard-sm"
+                      : "border-transparent text-card-foreground hover:border-encre/30 hover:bg-background dark:hover:border-papier/30",
                   )}
                 >
                   <button
                     type="button"
                     onClick={() => onSelectionner(conv.id)}
                     aria-current={estActive ? "true" : undefined}
-                    className="min-w-0 flex-1 rounded-lg px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="min-w-0 flex-1 rounded-[4px] px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                   >
                     <span
                       className={cn(
                         "block truncate text-sm",
-                        estActive ? "font-semibold" : "font-medium",
+                        estActive ? "font-bold" : "font-semibold",
                       )}
                     >
                       {conv.titre}
                     </span>
                     {apercu ? (
-                      <span className="block truncate text-xs text-muted-foreground">
+                      <span
+                        className={cn(
+                          "block truncate text-xs",
+                          estActive ? "text-encre/70" : "text-muted-foreground",
+                        )}
+                      >
                         {apercu}
                       </span>
                     ) : null}
                     {conv.cv ? (
-                      <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <span
+                        className={cn(
+                          "mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] font-bold",
+                          estActive ? "text-encre/80" : "text-muted-foreground",
+                        )}
+                      >
                         <Icon nom="file" className="h-3 w-3" />
                         CV personnalisé
                       </span>
@@ -212,9 +236,9 @@ export function Sidebar({
           </ul>
         </nav>
 
-        <div className="space-y-4 border-t border-border px-4 py-3">
+        <div className="space-y-4 border-t-2 border-line px-4 py-3">
           <section aria-label="CV personnalisé" className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <h3 className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
               CV de la conversation
             </h3>
             {cv ? (
@@ -240,8 +264,10 @@ export function Sidebar({
               onDragOver={surDragOverCv}
               onDragLeave={() => setSurvolCv(false)}
               className={cn(
-                "rounded-lg border border-dashed p-2 transition-colors",
-                survolCv ? "border-ring bg-accent" : "border-border",
+                "rounded-[5px] border-2 border-dashed p-2 transition-colors",
+                survolCv
+                  ? "border-bleu bg-jaune/30"
+                  : "border-encre/40 dark:border-papier/40",
               )}
             >
               <input
@@ -260,23 +286,23 @@ export function Sidebar({
                 type="button"
                 disabled={chargementCv}
                 onClick={() => inputCvRef.current?.click()}
-                className="flex w-full flex-col items-center gap-1 rounded-md px-2 py-2 text-center text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
+                className="flex w-full flex-col items-center gap-1 rounded-[4px] px-2 py-2 text-center text-xs text-muted-foreground transition-colors hover:bg-jaune/40 hover:text-encre focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-wait disabled:opacity-60"
               >
                 <Icon nom="upload" className="h-4 w-4" />
-                <span className="font-medium text-foreground/85">
+                <span className="font-semibold text-foreground/85">
                   {cv ? "Remplacer le CV" : "CV personnalisé (PDF, DOCX, TXT, MD)"}
                 </span>
                 <span>Déposer un fichier ici ou cliquer pour importer</span>
               </button>
             </div>
             {chargementCv ? (
-              <p role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <p role="status" className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
                 <Icon nom="spinner" className="spinner h-3.5 w-3.5" />
                 Extraction du CV en cours…
               </p>
             ) : null}
             {erreurCv ? (
-              <p role="alert" className="text-xs text-destructive">
+              <p role="alert" className="text-xs font-semibold text-rouge dark:text-red-400">
                 {erreurCv}
               </p>
             ) : null}
@@ -284,8 +310,8 @@ export function Sidebar({
 
         </div>
 
-        <div className="space-y-2 border-t border-border px-4 py-3">
-          <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <div className="space-y-2 border-t-2 border-line px-4 py-3">
+          <p className="flex items-center gap-1.5 font-mono text-[10px] leading-4 text-muted-foreground">
             <Icon nom={syncServeur ? "check" : "file"} className="h-3 w-3 shrink-0" />
             {syncServeur
               ? "Conversations synchronisées (espace partagé)"
@@ -293,10 +319,10 @@ export function Sidebar({
           </p>
           {authRequired ? (
             <div className="flex items-center justify-between gap-2">
-              <span className="min-w-0 truncate text-xs text-muted-foreground">
+              <span className="min-w-0 truncate font-mono text-[10px] text-muted-foreground">
                 {utilisateur ? `Connecté : ${utilisateur}` : "Connecté"}
               </span>
-              <Button variant="ghost" size="sm" onClick={onDeconnexion}>
+              <Button variant="outline" size="sm" onClick={onDeconnexion}>
                 <Icon nom="logout" className="h-3.5 w-3.5" />
                 Se déconnecter
               </Button>

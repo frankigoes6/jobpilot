@@ -21,6 +21,7 @@ import {
   type UiMessage,
 } from "../lib/types";
 import { Icon } from "./icons";
+import { Logo } from "./Logo";
 import { Markdown } from "./Markdown";
 import { MetaBlock } from "./MetaBlock";
 import { ErreurEncadre, ToolTimeline } from "./ToolTimeline";
@@ -51,10 +52,17 @@ function TexteAssistant({ text, status }: { text: string; status: { type: string
 const COMPOSANTS_UTILISATEUR = { Text: TexteUtilisateur };
 const COMPOSANTS_ASSISTANT = { Text: TexteAssistant };
 
+const COULEURS_NIVEAU: Record<string, string> = {
+  "0": "border-encre bg-rouge text-white",
+  "1": "border-encre bg-jaune text-encre",
+  "2": "border-encre bg-bleu text-white",
+  "3": "border-encre bg-vert text-encre",
+};
+
 function MessageUtilisateur() {
   return (
     <MessagePrimitive.Root className="mb-4 flex justify-end animate-fade-in">
-      <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed text-primary-foreground md:max-w-[75%]">
+      <div className="max-w-[85%] rounded-[6px] rounded-br-[2px] border-2 border-encre bg-jaune px-4 py-2.5 text-sm leading-relaxed text-encre shadow-[2px_2px_0_var(--hard-shadow)] md:max-w-[75%]">
         <MessagePrimitive.Parts components={COMPOSANTS_UTILISATEUR} />
       </div>
     </MessagePrimitive.Root>
@@ -71,25 +79,31 @@ function MessageAssistant() {
   const etapesAffichees = etapes.length > 0 ? etapes : etapesStockees;
   const erreurLive = custom.erreur ?? "";
 
+  const aDuCorps = message.content.length > 0 || streaming || Boolean(erreurLive);
+
   return (
     <MessagePrimitive.Root className="mb-6 animate-fade-in">
       <div className="flex gap-3">
         <div
-          className="mt-0.5 hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:flex"
+          className="mt-0.5 hidden h-8 w-8 shrink-0 -rotate-6 items-center justify-center rounded-full border-2 border-encre bg-bleu text-white shadow-[2px_2px_0_var(--hard-shadow)] sm:flex"
           aria-hidden="true"
         >
           <Icon nom="sparkles" className="h-3.5 w-3.5" />
         </div>
         <div className="min-w-0 flex-1">
           <ToolTimeline etapes={etapesAffichees} running={streaming} />
-          {message.content.length > 0 ? (
-            <MessagePrimitive.Parts components={COMPOSANTS_ASSISTANT} />
-          ) : streaming ? (
-            <span className="markdown-curseur" aria-hidden="true">
-              ▍
-            </span>
+          {aDuCorps ? (
+            <div className="rounded-[8px] border-y-2 border-r-2 border-l-[6px] border-line border-l-bleu bg-card px-4 py-3 text-sm text-card-foreground shadow-hard-sm">
+              {message.content.length > 0 ? (
+                <MessagePrimitive.Parts components={COMPOSANTS_ASSISTANT} />
+              ) : streaming ? (
+                <span className="markdown-curseur" aria-hidden="true">
+                  ▍
+                </span>
+              ) : null}
+              {erreurLive ? <ErreurEncadre message={erreurLive} /> : null}
+            </div>
           ) : null}
-          {erreurLive ? <ErreurEncadre message={erreurLive} /> : null}
           {meta ? <MetaBlock meta={meta} /> : null}
         </div>
       </div>
@@ -216,18 +230,36 @@ export function Chat({
             <div className="mx-auto w-full max-w-3xl px-4 py-6 md:px-6">
               <ThreadPrimitive.Empty>
                 <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
-                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-                    <Icon nom="sparkles" className="h-5 w-5" />
+                  <div className="relative w-full max-w-lg overflow-hidden rounded-[8px] border-2 border-line bg-card px-5 pb-10 pt-8 shadow-hard">
+                    <div className="airmail absolute inset-x-0 top-0 h-2.5" aria-hidden="true" />
+                    <div
+                      className="soleil-trame absolute -right-10 -top-6 h-36 w-36 rounded-full opacity-80"
+                      aria-hidden="true"
+                    />
+                    <div
+                      className="pointer-events-none absolute inset-x-0 bottom-3 select-none text-center font-mono text-[9px] font-bold tracking-[0.25em] text-muted-foreground/60"
+                      aria-hidden="true"
+                    >
+                      ✈ · · · · · · · · · · · · ·
+                    </div>
+                    <div className="relative flex justify-center">
+                      <div className="flex h-12 w-12 -rotate-6 items-center justify-center rounded-full border-2 border-encre bg-bleu text-white shadow-[3px_3px_0_var(--hard-shadow)]">
+                        <Logo className="h-6 w-6" />
+                      </div>
+                    </div>
+                    <span className="relative mt-3 inline-block rounded-[3px] border border-encre bg-jaune px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide text-encre">
+                      VOL. JP-040
+                    </span>
+                    <h2 className="relative mt-2 text-balance font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+                      Comment puis-je vous aider ?
+                    </h2>
+                    <p className="relative mx-auto mt-3 max-w-sm rounded-[4px] border-2 border-dashed border-encre/40 bg-background px-3 py-2 font-mono text-[11px] text-muted-foreground dark:border-papier/40 sm:text-xs">
+                      Posez une question, par exemple : « trouve-moi des offres de data à Paris »
+                    </p>
+                    <p className="relative mt-2 max-w-md text-xs text-muted-foreground sm:mx-auto">
+                      L'assistant peut rechercher des offres et rédiger des lettres.
+                    </p>
                   </div>
-                  <h2 className="text-xl font-semibold tracking-tight">
-                    Comment puis-je vous aider ?
-                  </h2>
-                  <p className="mt-2 max-w-md text-sm text-muted-foreground">
-                    Posez une question, par exemple : « trouve-moi des offres de data à Paris »
-                  </p>
-                  <p className="mt-1 max-w-md text-xs text-muted-foreground/80">
-                    L'assistant peut rechercher des offres et rédiger des lettres.
-                  </p>
                 </div>
               </ThreadPrimitive.Empty>
               <ThreadPrimitive.Messages components={COMPOSANTS_THREAD} />
@@ -237,23 +269,25 @@ export function Chat({
             <ThreadPrimitive.ScrollToBottom
               behavior="smooth"
               aria-label="Descendre en bas"
-              className="absolute bottom-4 left-1/2 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-md transition-colors hover:text-foreground disabled:hidden"
+              className="absolute bottom-4 left-1/2 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border-2 border-encre bg-jaune text-encre shadow-[2px_2px_0_var(--hard-shadow)] transition-colors hover:bg-papier focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bleu focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:hidden"
             >
               <Icon nom="chevron" className="h-4 w-4" />
             </ThreadPrimitive.ScrollToBottom>
           ) : null}
         </div>
 
-        <div className="border-t border-border bg-background px-4 pb-3 pt-3 md:px-6">
+        <div className="border-t-2 border-line bg-card px-4 pb-3 pt-3 md:px-6">
           <div className="mx-auto w-full max-w-3xl space-y-2.5">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px]">
               <div
                 role="group"
                 aria-label="Niveau de raisonnement"
                 className="flex flex-wrap items-center gap-1.5"
               >
-                <span className="text-muted-foreground">Niveau :</span>
-                <div className="inline-flex rounded-lg border border-border bg-muted/50 p-0.5">
+                <span className="font-bold uppercase tracking-wide text-muted-foreground">
+                  Niveau :
+                </span>
+                <div className="inline-flex items-center gap-1 rounded-[6px] border-2 border-line bg-background p-1">
                   {NIVEAUX.map((n) => (
                     <button
                       key={n.valeur}
@@ -263,10 +297,10 @@ export function Chat({
                       title={n.libelle}
                       onClick={() => onNiveau(n.valeur)}
                       className={cn(
-                        "rounded-md px-2 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "rounded-[3px] border-2 px-2 py-0.5 font-bold leading-5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
                         niveau === n.valeur
-                          ? "bg-background text-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground",
+                          ? cn(COULEURS_NIVEAU[String(n.valeur)], "shadow-[1.5px_1.5px_0_var(--hard-shadow)]")
+                          : "border-transparent text-muted-foreground hover:border-encre/40 hover:bg-card hover:text-foreground dark:hover:border-papier/40",
                       )}
                     >
                       N{n.valeur}
@@ -278,19 +312,21 @@ export function Chat({
                 </span>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                <Icon nom="file" className="h-3.5 w-3.5" />
-                {cvActif ? (
-                  <>
-                    CV actif : <span className="font-medium text-foreground/80">{cvActif.nom}</span>
-                  </>
-                ) : (
-                  "CV actif : CV du projet"
-                )}
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                <Icon nom="file" className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
+                  {cvActif ? (
+                    <>
+                      CV actif : <span className="font-bold text-foreground/85">{cvActif.nom}</span>
+                    </>
+                  ) : (
+                    "CV actif : CV du projet"
+                  )}
+                </span>
               </span>
             </div>
 
-            <ComposerPrimitive.Root className="relative rounded-2xl border border-input bg-background shadow-sm transition-colors focus-within:ring-2 focus-within:ring-ring">
+            <ComposerPrimitive.Root className="relative rounded-[8px] border-2 border-line bg-background shadow-hard transition-colors focus-within:border-bleu focus-within:ring-2 focus-within:ring-bleu/40 dark:focus-within:border-jaune dark:focus-within:ring-jaune/40">
               <ComposerPrimitive.Input
                 ref={composerRef}
                 submitMode="enter"
@@ -299,14 +335,14 @@ export function Chat({
                 maxRows={8}
                 placeholder="Posez une question, par exemple : trouve-moi des offres de data à Paris"
                 aria-label="Votre message"
-                className="block max-h-48 w-full resize-none bg-transparent px-4 py-3 pr-14 text-sm leading-relaxed placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
+                className="block max-h-48 w-full resize-none bg-transparent px-4 py-3 pr-16 text-sm leading-relaxed placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
               />
               <div className="absolute bottom-2 right-2 flex items-center gap-1">
                 {running ? (
                   <ComposerPrimitive.Cancel
                     aria-label="Arrêter la génération"
                     title="Arrêter la génération"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-[5px] border-2 border-encre bg-rouge text-white shadow-[2px_2px_0_var(--hard-shadow)] transition-all active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bleu focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                   >
                     <Icon nom="stop" className="h-3.5 w-3.5" />
                   </ComposerPrimitive.Cancel>
@@ -314,14 +350,14 @@ export function Chat({
                   <ComposerPrimitive.Send
                     aria-label="Envoyer le message"
                     title="Envoyer (Entrée)"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-[5px] border-2 border-encre bg-bleu text-white shadow-[2px_2px_0_var(--hard-shadow)] transition-all hover:brightness-105 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bleu focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-40 disabled:shadow-none"
                   >
                     <Icon nom="send" className="h-3.5 w-3.5" />
                   </ComposerPrimitive.Send>
                 )}
               </div>
             </ComposerPrimitive.Root>
-            <p className="text-center text-[11px] text-muted-foreground">
+            <p className="text-center font-mono text-[10px] text-muted-foreground">
               Entrée pour envoyer · Maj+Entrée pour un saut de ligne
               {enCours && liveActif?.running !== true
                 ? " · génération en cours dans une autre conversation"

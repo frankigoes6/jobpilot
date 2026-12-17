@@ -4,7 +4,7 @@ import type { OffreSource } from "../lib/types";
 import { Icon } from "./icons";
 
 const CLASSES_BADGE =
-  "offre-badge inline-flex items-center gap-0.5 whitespace-nowrap rounded-md border border-border bg-muted/60 px-1.5 py-px align-baseline font-mono text-[0.78em] font-medium leading-4 text-foreground";
+  "offre-badge inline-flex items-center gap-0.5 whitespace-nowrap rounded-[3px] border-2 border-encre bg-jaune px-1.5 py-px align-baseline font-mono text-[0.78em] font-bold leading-4 text-encre shadow-[1.5px_1.5px_0_var(--hard-shadow)]";
 
 export function OffreBadge({
   code,
@@ -25,7 +25,7 @@ export function OffreBadge({
         title={detailsOffre(offre) || libelleOffre(code, offre)}
         className={cn(
           CLASSES_BADGE,
-          "transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "transition-all hover:-translate-y-px hover:bg-papier hover:text-encre active:translate-y-0 active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bleu focus-visible:ring-offset-2 focus-visible:ring-offset-card",
           className,
         )}
       >

@@ -6,7 +6,7 @@ function IconeStatut({ statut }: { statut: "debut" | "ok" | "refus" | "erreur" }
     return <Icon nom="spinner" className="spinner h-3.5 w-3.5 text-muted-foreground" />;
   }
   if (statut === "ok") {
-    return <Icon nom="check" className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />;
+    return <Icon nom="check" className="h-3.5 w-3.5 text-vert dark:text-emerald-400" />;
   }
   if (statut === "refus") {
     return <Icon nom="ban" className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />;
@@ -18,7 +18,7 @@ export function ToolTimeline({ etapes, running = false }: { etapes: Etape[]; run
   if (etapes.length === 0) return null;
   return (
     <ol
-      className="mb-3 max-w-full space-y-1 rounded-lg border border-border/70 bg-muted/40 px-3 py-2 text-xs text-muted-foreground animate-fade-in"
+      className="mb-2 max-w-full space-y-1 rounded-[6px] border-y-2 border-r-2 border-l-4 border-l-bleu border-line bg-background px-3 py-2 font-mono text-[11px] text-muted-foreground animate-fade-in"
       aria-label="Activité de l'assistant"
     >
       {etapes.map((etape, i) => {
@@ -48,8 +48,8 @@ export function ToolTimeline({ etapes, running = false }: { etapes: Etape[]; run
             <span className="mt-0.5 shrink-0">
               <IconeStatut statut={etape.statut} />
             </span>
-            <span className="leading-5">
-              <span className="font-medium text-foreground/85">{etape.nom}</span>
+            <span className="min-w-0 break-words leading-5">
+              <span className="font-bold text-foreground/90">{etape.nom}</span>
               {etape.resume ? <span> : {etape.resume}</span> : null}
               {etape.statut === "refus" ? <span className="sr-only"> (refusé)</span> : null}
               {etape.statut === "erreur" ? <span className="sr-only"> (erreur)</span> : null}
@@ -66,7 +66,7 @@ export function ErreurEncadre({ message }: { message: string }) {
   return (
     <div
       role="alert"
-      className="mt-2 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+      className="mt-2 flex items-start gap-2 rounded-[5px] border-2 border-rouge bg-rouge/10 px-3 py-2 font-mono text-[11px] text-rouge dark:text-red-300"
     >
       <Icon nom="alert" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span className="whitespace-pre-wrap leading-5">{message}</span>

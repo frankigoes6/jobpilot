@@ -1,47 +1,74 @@
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/bricolage-grotesque.woff2") format("woff2");
+  font-weight: 200 800;
+  font-stretch: 75% 100%;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Mono";
+  src: url("/fonts/space-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Mono";
+  src: url("/fonts/space-mono-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
   color-scheme: light;
-  --background: 0 0% 100%;
-  --foreground: 240 10% 3.9%;
-  --card: 0 0% 100%;
-  --card-foreground: 240 10% 3.9%;
-  --primary: 240 5.9% 10%;
-  --primary-foreground: 0 0% 98%;
-  --secondary: 240 4.8% 95.9%;
-  --secondary-foreground: 240 5.9% 10%;
-  --muted: 240 4.8% 95.9%;
-  --muted-foreground: 240 3.8% 46.1%;
-  --accent: 240 4.8% 95.9%;
-  --accent-foreground: 240 5.9% 10%;
-  --destructive: 0 72% 45%;
-  --destructive-foreground: 0 0% 98%;
-  --border: 240 5.9% 90%;
-  --input: 240 5.9% 88%;
-  --ring: 240 5.9% 40%;
+  --background: 45 43% 95%;
+  --foreground: 0 0% 7%;
+  --card: 48 60% 98%;
+  --card-foreground: 0 0% 7%;
+  --primary: 224 76% 48%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 48 96% 53%;
+  --secondary-foreground: 0 0% 7%;
+  --muted: 45 28% 89%;
+  --muted-foreground: 42 11% 32%;
+  --accent: 48 96% 53%;
+  --accent-foreground: 0 0% 7%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 45 15% 76%;
+  --input: 0 0% 7%;
+  --ring: 224 76% 48%;
+  --line: #111111;
+  --hard-shadow: #111111;
 }
 
 .dark {
   color-scheme: dark;
-  --background: 240 10% 3.9%;
-  --foreground: 0 0% 96%;
-  --card: 240 8% 6%;
-  --card-foreground: 0 0% 96%;
-  --primary: 0 0% 96%;
-  --primary-foreground: 240 5.9% 10%;
-  --secondary: 240 3.7% 15.9%;
-  --secondary-foreground: 0 0% 96%;
-  --muted: 240 3.7% 13%;
-  --muted-foreground: 240 5% 64.9%;
-  --accent: 240 3.7% 15.9%;
-  --accent-foreground: 0 0% 96%;
-  --destructive: 0 62% 55%;
-  --destructive-foreground: 0 0% 98%;
-  --border: 240 3.7% 15.9%;
-  --input: 240 3.7% 20%;
-  --ring: 240 4.9% 60%;
+  --background: 0 0% 4%;
+  --foreground: 45 30% 94%;
+  --card: 0 0% 9%;
+  --card-foreground: 45 30% 94%;
+  --primary: 224 76% 48%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 48 96% 53%;
+  --secondary-foreground: 0 0% 7%;
+  --muted: 0 0% 15%;
+  --muted-foreground: 45 10% 68%;
+  --accent: 48 96% 53%;
+  --accent-foreground: 0 0% 7%;
+  --destructive: 0 72% 55%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 28%;
+  --input: 45 30% 94%;
+  --ring: 48 96% 53%;
+  --line: #f7f4eb;
+  --hard-shadow: #000000;
 }
 
 @layer base {
@@ -55,12 +82,77 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-      "Helvetica Neue", Arial, sans-serif;
+    font-family: "Bricolage Grotesque", Impact, "Arial Narrow", "Segoe UI", sans-serif;
+    font-weight: 500;
+    overflow-x: hidden;
+  }
+  ::selection {
+    background: #facc15;
+    color: #111111;
   }
   :focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Bande "par avion" des visuels */
+  .airmail {
+    height: 8px;
+    background: repeating-linear-gradient(
+      -45deg,
+      #dc2626 0 12px,
+      #f7f4eb 12px 24px,
+      #1d4ed8 24px 36px,
+      #f7f4eb 36px 48px
+    );
+    border-bottom: 2px solid #111111;
+  }
+  .dark .airmail {
+    border-bottom-color: #f7f4eb;
+  }
+
+  /* Soleil tramé (halftone) */
+  .soleil-trame {
+    background-color: #facc15;
+    background-image: radial-gradient(circle, #111111 1.5px, transparent 1.7px);
+    background-size: 9px 9px;
+    border: 2px solid var(--line);
+    border-radius: 9999px;
+    opacity: 0.9;
+  }
+  .dark .soleil-trame {
+    background-image: radial-gradient(circle, #111111 1.5px, transparent 1.7px);
+  }
+
+  /* Ligne pointillée de vol */
+  .ligne-vol {
+    background-image: linear-gradient(
+      90deg,
+      var(--line) 0 6px,
+      transparent 6px 12px
+    );
+    background-size: 12px 2px;
+    background-repeat: repeat-x;
+    height: 2px;
+  }
+
+  /* Étiquette / billet */
+  .ticket {
+    @apply rounded-[5px] border-2 bg-card text-card-foreground;
+    border-color: var(--line);
+    box-shadow: 3px 3px 0 var(--hard-shadow);
+  }
+  .tampon {
+    font-family: "Space Mono", Consolas, "Courier New", monospace;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    border: 2px solid currentColor;
+    border-radius: 3px;
+    padding: 2px 5px;
+    transform: rotate(-2deg);
   }
 }
 
@@ -89,26 +181,34 @@
 .markdown > * + * {
   @apply mt-3;
 }
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4 {
+  font-family: "Bricolage Grotesque", Impact, "Arial Narrow", sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
 .markdown h1 {
-  @apply mt-5 text-xl font-semibold tracking-tight;
+  @apply mt-5 text-xl;
 }
 .markdown h2 {
-  @apply mt-5 text-lg font-semibold tracking-tight;
+  @apply mt-5 text-lg;
 }
 .markdown h3 {
-  @apply mt-4 text-base font-semibold;
+  @apply mt-4 text-base;
 }
 .markdown p {
   @apply whitespace-pre-wrap;
 }
 .markdown a {
-  @apply font-medium underline underline-offset-2;
+  @apply font-medium text-bleu underline underline-offset-2 dark:text-jaune;
 }
 .markdown a.offre-badge {
   text-decoration: none;
 }
 .markdown strong {
-  @apply font-semibold;
+  @apply font-bold;
 }
 .markdown ul {
   @apply list-disc space-y-1 pl-5;
@@ -116,45 +216,65 @@
 .markdown ol {
   @apply list-decimal space-y-1 pl-5;
 }
+.markdown li::marker {
+  color: #1d4ed8;
+}
+.dark .markdown li::marker {
+  color: #facc15;
+}
 .markdown li > p {
   @apply inline;
 }
 .markdown blockquote {
-  @apply border-l-2 border-border pl-3 text-muted-foreground;
+  @apply border-l-4 border-bleu pl-3 text-muted-foreground;
 }
 .markdown code {
-  @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em];
+  @apply rounded-[3px] border px-1.5 py-0.5 font-mono text-[0.82em];
+  border-color: hsl(var(--border));
+  background-color: hsl(var(--muted));
+  font-family: "Space Mono", Consolas, "Courier New", monospace;
 }
 .markdown pre {
-  @apply overflow-x-auto rounded-lg border border-border bg-muted p-3;
+  @apply overflow-x-auto rounded-[5px] border-2 p-3;
+  border-color: var(--line);
+  background-color: hsl(var(--muted));
 }
 .markdown pre code {
-  @apply bg-transparent p-0 text-[0.85em];
+  @apply border-0 bg-transparent p-0 text-[0.82em];
+  border-color: transparent;
 }
 .markdown table {
   @apply block w-full overflow-x-auto border-collapse text-sm;
 }
 .markdown th,
 .markdown td {
-  @apply border border-border px-2.5 py-1.5 text-left align-top;
+  @apply border-2 px-2.5 py-1.5 text-left align-top;
+  border-color: var(--line);
 }
 .markdown th {
-  @apply bg-muted font-semibold;
+  @apply bg-jaune font-mono text-[0.78em] font-bold uppercase tracking-wide text-encre;
 }
 .markdown hr {
-  @apply my-4 border-border;
+  @apply my-4 h-0 border-0;
+  border-top: 2px dashed var(--line);
 }
 
 .markdown-streaming > :last-child::after {
   content: "▍";
   margin-left: 2px;
   animation: blink 1s steps(2, start) infinite;
-  color: hsl(var(--muted-foreground));
+  color: #1d4ed8;
+}
+.dark .markdown-streaming > :last-child::after {
+  color: #facc15;
 }
 .markdown-curseur {
   display: inline-block;
   animation: blink 1s steps(2, start) infinite;
-  color: hsl(var(--muted-foreground));
+  color: #1d4ed8;
+}
+.dark .markdown-curseur {
+  color: #facc15;
 }
 
 @keyframes blink {

@@ -7,8 +7,8 @@ export function Logo({ className = "h-5 w-5" }: { className?: string }) {
       aria-hidden="true"
       focusable="false"
     >
-      <path d="M12 2.5 12 17 3 21 12 2.5Z" fill="currentColor" />
-      <path d="M12 2.5 21 21 12 17V2.5Z" fill="currentColor" fillOpacity="0.7" />
+      <path d="M22 2 2 10.5l7.2 2.6L22 2Z" fill="currentColor" />
+      <path d="M22 2 9.2 13.1 11.5 21 22 2Z" fill="currentColor" fillOpacity="0.65" />
     </svg>
   );
 }

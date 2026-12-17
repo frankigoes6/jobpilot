@@ -49,6 +49,7 @@ import type {
 import { Chat } from "./components/Chat";
 import { Icon } from "./components/icons";
 import { Login } from "./components/Login";
+import { Logo } from "./components/Logo";
 import { Sidebar } from "./components/Sidebar";
 import { Button } from "./components/ui/button";
 
@@ -598,11 +599,14 @@ export default function App() {
 
   if (auth.phase === "chargement") {
     return (
-      <div className="flex h-full items-center justify-center bg-background text-sm text-muted-foreground">
-        <span className="flex items-center gap-2">
-          <Icon nom="spinner" className="spinner h-4 w-4" />
-          Chargement…
-        </span>
+      <div className="flex h-full flex-col overflow-hidden bg-background text-muted-foreground">
+        <div className="airmail shrink-0" aria-hidden="true" />
+        <div className="flex flex-1 items-center justify-center">
+          <span className="flex items-center gap-2 border-2 border-line bg-card px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-foreground shadow-hard-sm">
+            <Icon nom="spinner" className="spinner h-4 w-4" />
+            Chargement…
+          </span>
+        </div>
       </div>
     );
   }
@@ -641,7 +645,8 @@ export default function App() {
         syncServeur={modeSync === "serveur"}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-2 md:px-4">
+        <div className="airmail shrink-0" aria-hidden="true" />
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b-2 border-line bg-card px-2 text-card-foreground md:px-4">
           <Button
             variant="ghost"
             size="icon-sm"
@@ -665,7 +670,19 @@ export default function App() {
               <Icon nom="sidebar" />
             </Button>
           ) : null}
-          <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{titre}</h1>
+          <span className="flex min-w-0 shrink-0 items-center gap-1.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border-2 border-line bg-bleu text-white shadow-hard-sm">
+              <Logo className="h-4 w-4" />
+            </span>
+            <span className="font-display text-sm font-extrabold uppercase leading-none tracking-tight">
+              JobPilot
+            </span>
+            <span className="hidden rounded-[3px] border border-line bg-jaune px-1 py-px font-mono text-[9px] font-bold leading-none text-encre lg:inline">
+              JP-040
+            </span>
+          </span>
+          <span className="hidden h-5 w-0.5 shrink-0 bg-encre/30 dark:bg-papier/30 sm:block" aria-hidden="true" />
+          <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">{titre}</h1>
           <Button
             variant="ghost"
             size="icon-sm"

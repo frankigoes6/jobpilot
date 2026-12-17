@@ -6,18 +6,22 @@ type Taille = "default" | "sm" | "icon" | "icon-sm";
 
 const variantes: Record<Variante, string> = {
   default:
-    "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 disabled:bg-primary/50",
-  secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-  ghost: "hover:bg-accent hover:text-accent-foreground",
-  outline: "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
-  destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+    "border-line bg-bleu text-white shadow-hard-sm hover:bg-bleu/90 disabled:bg-bleu/50",
+  secondary:
+    "border-line bg-jaune text-encre shadow-hard-sm hover:bg-jaune/90 disabled:bg-jaune/50",
+  ghost:
+    "border-transparent hover:border-line hover:bg-jaune hover:text-encre",
+  outline:
+    "border-line bg-card text-card-foreground shadow-hard-sm hover:bg-jaune/40",
+  destructive:
+    "border-line bg-rouge text-white shadow-hard-sm hover:bg-rouge/90",
 };
 
 const tailles: Record<Taille, string> = {
   default: "h-9 px-4 py-2 text-sm",
-  sm: "h-8 rounded-md px-3 text-xs",
+  sm: "h-8 rounded-[4px] px-3 text-xs",
   icon: "h-9 w-9",
-  "icon-sm": "h-7 w-7 rounded-md",
+  "icon-sm": "h-8 w-8",
 };
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -31,7 +35,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       ref={ref}
       type={type}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[5px] border-2 font-display font-bold tracking-tight transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none",
         variantes[variant],
         tailles[size],
         className,
