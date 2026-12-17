@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ajouterMessage,
   appliquerEtape,
@@ -12,11 +12,14 @@ import {
   lireFin,
   messagesUi,
   metaVide,
+  normaliserEffortRaisonnement,
   normaliserEtat,
+  normaliserReduireAnimations,
   normaliserTemplateCv,
   normaliserTemplateLettre,
   preparerNouvelleConversation,
   retirerCv,
+  sauvegarderPersistance,
   selectionnerConversation,
   supprimerConversation,
   supprimerMetasConv,
@@ -317,13 +320,97 @@ describe("étapes d'outils", () => {
 });
 
 describe("persistance localStorage", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("retombe sur un état par défaut si le JSON est corrompu", () => {
     const p = chargerPersistance("{corrompu");
     expect(Object.keys(p.etat.conversations)).toHaveLength(1);
     expect(p.niveau).toBe(2);
     expect(p.theme).toBeNull();
+    expect(p.templateCv).toBe("ats");
+    expect(p.templateLettre).toBe("classique");
+    expect(p.effortRaisonnement).toBe("low");
+    expect(p.reduireAnimations).toBe(false);
     expect(p.metas).toEqual({});
-    expect(chargerPersistance(null).niveau).toBe(2);
+    const vide = chargerPersistance(null);
+    expect(vide.niveau).toBe(2);
+    expect(vide.templateCv).toBe("ats");
+    expect(vide.templateLettre).toBe("classique");
+    expect(vide.theme).toBeNull();
+    expect(vide.effortRaisonnement).toBe("low");
+    expect(vide.reduireAnimations).toBe(false);
+  });
+
+  it("normalise l'effort de raisonnement et la réduction des animations", () => {
+    expect(normaliserEffortRaisonnement("low")).toBe("low");
+    expect(normaliserEffortRaisonnement("medium")).toBe("medium");
+    expect(normaliserEffortRaisonnement("high")).toBe("high");
+    expect(normaliserEffortRaisonnement("max")).toBe("low");
+    expect(normaliserEffortRaisonnement(1)).toBe("low");
+    expect(normaliserEffortRaisonnement(null)).toBe("low");
+    expect(normaliserEffortRaisonnement(undefined)).toBe("low");
+
+    expect(normaliserReduireAnimations(true)).toBe(true);
+    expect(normaliserReduireAnimations(false)).toBe(false);
+    expect(normaliserReduireAnimations("true")).toBe(false);
+    expect(normaliserReduireAnimations(1)).toBe(false);
+    expect(normaliserReduireAnimations(null)).toBe(false);
+    expect(normaliserReduireAnimations(undefined)).toBe(false);
+
+    // Ancien localStorage sans les champs : defaults.
+    const absent = chargerPersistance(JSON.stringify({ etat: etatInitial() }));
+    expect(absent.effortRaisonnement).toBe("low");
+    expect(absent.reduireAnimations).toBe(false);
+
+    // Valeurs valides relues.
+    const valide = chargerPersistance(
+      JSON.stringify({
+        etat: etatInitial(),
+        effortRaisonnement: "high",
+        reduireAnimations: true,
+      }),
+    );
+    expect(valide.effortRaisonnement).toBe("high");
+    expect(valide.reduireAnimations).toBe(true);
+
+    // Valeurs invalides : defaults stricts.
+    const invalide = chargerPersistance(
+      JSON.stringify({
+        etat: etatInitial(),
+        effortRaisonnement: "extreme",
+        reduireAnimations: "oui",
+      }),
+    );
+    expect(invalide.effortRaisonnement).toBe("low");
+    expect(invalide.reduireAnimations).toBe(false);
+  });
+
+  it("persiste et relit effort et réduction des animations avec la clé existante", () => {
+    const donnees = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (cle: string) => donnees.get(cle) ?? null,
+      setItem: (cle: string, valeur: string) => {
+        donnees.set(cle, valeur);
+      },
+    });
+    const base = chargerPersistance(null);
+    expect(() =>
+      sauvegarderPersistance({
+        ...base,
+        effortRaisonnement: "medium",
+        reduireAnimations: true,
+      }),
+    ).not.toThrow();
+    expect(donnees.has("jobpilot_chat_state_v1")).toBe(true);
+    const relu = chargerPersistance();
+    expect(relu.effortRaisonnement).toBe("medium");
+    expect(relu.reduireAnimations).toBe(true);
+    expect(relu.niveau).toBe(2);
+    expect(relu.templateCv).toBe("ats");
+    expect(relu.templateLettre).toBe("classique");
+    expect(relu.theme).toBeNull();
   });
 
   it("relit un état persisté valide et normalise niveau/thème/meta", () => {

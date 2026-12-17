@@ -2,6 +2,7 @@ import { SSEParser, parseEvenement, type SSEEvent } from "./sse";
 import type {
   Conversation,
   ConversationServeur,
+  EffortRaisonnement,
   Etat,
   MetasConv,
   Niveau,
@@ -143,6 +144,7 @@ export interface ChatRequest {
   niveau: Niveau;
   template_cv: TemplateCv;
   template_lettre: TemplateLettre;
+  reasoning_effort: EffortRaisonnement;
 }
 
 export async function streamChat(

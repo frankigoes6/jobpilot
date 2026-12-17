@@ -38,6 +38,7 @@ import {
 } from "./lib/sync";
 import type {
   ConversationCv,
+  EffortRaisonnement,
   Etat,
   Etape,
   Live,
@@ -52,6 +53,7 @@ import { Chat } from "./components/Chat";
 import { Icon } from "./components/icons";
 import { Login } from "./components/Login";
 import { Logo } from "./components/Logo";
+import { SettingsModal } from "./components/SettingsModal";
 import { Sidebar } from "./components/Sidebar";
 import { Button } from "./components/ui/button";
 
@@ -70,6 +72,11 @@ export default function App() {
   const [templateCv, setTemplateCv] = useState<TemplateCv>(initial.templateCv);
   const [templateLettre, setTemplateLettre] = useState<TemplateLettre>(initial.templateLettre);
   const [theme, setTheme] = useState<Theme | null>(initial.theme);
+  const [effortRaisonnement, setEffortRaisonnement] = useState<EffortRaisonnement>(
+    initial.effortRaisonnement,
+  );
+  const [reduireAnimations, setReduireAnimations] = useState(initial.reduireAnimations);
+  const [parametresOuverts, setParametresOuverts] = useState(false);
   const [live, setLiveState] = useState<Live | null>(null);
   const [auth, setAuth] = useState<Auth>({ phase: "chargement" });
   const [menuOuvert, setMenuOuvert] = useState(false);
@@ -97,13 +104,31 @@ export default function App() {
   templateCvRef.current = templateCv;
   const templateLettreRef = useRef(templateLettre);
   templateLettreRef.current = templateLettre;
+  const effortRaisonnementRef = useRef(effortRaisonnement);
+  effortRaisonnementRef.current = effortRaisonnement;
   const abortRef = useRef<AbortController | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
-  // Persistance de l'état, des métadonnées, du niveau, des templates et du thème.
+  // Persistance de l'état, des métadonnées, des réglages et du thème.
   useEffect(() => {
-    sauvegarderPersistance({ etat, metas, niveau, theme, templateCv, templateLettre });
-  }, [etat, metas, niveau, theme, templateCv, templateLettre]);
+    sauvegarderPersistance({
+      etat,
+      metas,
+      niveau,
+      theme,
+      templateCv,
+      templateLettre,
+      effortRaisonnement,
+      reduireAnimations,
+    });
+  }, [etat, metas, niveau, theme, templateCv, templateLettre, effortRaisonnement, reduireAnimations]);
+
+  // Réduction des animations : attribut global lu par index.css.
+  useEffect(() => {
+    const racine = document.documentElement;
+    if (reduireAnimations) racine.setAttribute("data-reduire-animations", "true");
+    else racine.removeAttribute("data-reduire-animations");
+  }, [reduireAnimations]);
 
   // Thème clair / sombre (suit prefers-color-scheme tant que l'utilisateur n'a pas choisi).
   useEffect(() => {
@@ -127,7 +152,9 @@ export default function App() {
   useEffect(() => {
     if (!menuOuvert) return undefined;
     const surTouche = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOuvert(false);
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+        setMenuOuvert(false);
+      }
     };
     window.addEventListener("keydown", surTouche);
     return () => window.removeEventListener("keydown", surTouche);
@@ -472,6 +499,7 @@ export default function App() {
               niveau: niveauDemande,
               template_cv: templateCvRef.current,
               template_lettre: templateLettreRef.current,
+              reasoning_effort: effortRaisonnementRef.current,
             },
             (ev) => {
               if (ev.event === "token") {
@@ -589,10 +617,6 @@ export default function App() {
     setAuth({ phase: "login" });
   }, [majLive]);
 
-  const basculerTheme = () => {
-    const sombreActuel = document.documentElement.classList.contains("dark");
-    setTheme(sombreActuel ? "light" : "dark");
-  };
   const basculerSidebar = () => {
     setSidebarRepliee((valeur) => {
       const suivante = !valeur;
@@ -600,12 +624,6 @@ export default function App() {
       return suivante;
     });
   };
-  const sombre =
-    theme !== null
-      ? theme === "dark"
-      : typeof window !== "undefined" &&
-        typeof window.matchMedia === "function" &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches;
 
   if (auth.phase === "chargement") {
     return (
@@ -653,6 +671,7 @@ export default function App() {
         repliee={sidebarRepliee}
         onToggleRepliee={basculerSidebar}
         syncServeur={modeSync === "serveur"}
+        onOuvrirParametres={() => setParametresOuverts(true)}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="airmail shrink-0" aria-hidden="true" />
@@ -693,15 +712,6 @@ export default function App() {
           </span>
           <span className="hidden h-5 w-0.5 shrink-0 bg-encre/30 dark:bg-papier/30 sm:block" aria-hidden="true" />
           <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">{titre}</h1>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={sombre ? "Passer en thème clair" : "Passer en thème sombre"}
-            title={sombre ? "Thème clair" : "Thème sombre"}
-            onClick={basculerTheme}
-          >
-            <Icon nom={sombre ? "sun" : "moon"} />
-          </Button>
           {auth.authRequired ? (
             <Button
               variant="ghost"
@@ -719,18 +729,29 @@ export default function App() {
           metas={metas}
           live={live}
           enCours={enCours}
-          niveau={niveau}
-          onNiveau={setNiveau}
-          templateCv={templateCv}
-          onTemplateCv={setTemplateCv}
-          templateLettre={templateLettre}
-          onTemplateLettre={setTemplateLettre}
           onEnvoyer={envoyer}
           onArreter={arreter}
           composerRef={composerRef}
           focusSignal={focusSignal}
         />
       </div>
+      {parametresOuverts ? (
+        <SettingsModal
+          niveau={niveau}
+          onNiveau={setNiveau}
+          effortRaisonnement={effortRaisonnement}
+          onEffortRaisonnement={setEffortRaisonnement}
+          templateCv={templateCv}
+          onTemplateCv={setTemplateCv}
+          templateLettre={templateLettre}
+          onTemplateLettre={setTemplateLettre}
+          theme={theme}
+          onTheme={setTheme}
+          reduireAnimations={reduireAnimations}
+          onReduireAnimations={setReduireAnimations}
+          onFermer={() => setParametresOuverts(false)}
+        />
+      ) : null}
     </div>
   );
 }

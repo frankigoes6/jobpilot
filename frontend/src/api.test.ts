@@ -7,7 +7,7 @@ describe("streamChat", () => {
     vi.unstubAllGlobals();
   });
 
-  it("envoie template_cv et template_lettre dans le body JSON", async () => {
+  it("envoie template_cv, template_lettre et reasoning_effort dans le body JSON", async () => {
     let corps = "";
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
       corps = String(init?.body ?? "");
@@ -26,6 +26,7 @@ describe("streamChat", () => {
         niveau: 2,
         template_cv: "compact",
         template_lettre: "moderne",
+        reasoning_effort: "medium",
       },
       (ev) => events.push(ev.event),
     );
@@ -36,6 +37,7 @@ describe("streamChat", () => {
     expect(payload.template_lettre).toBe("moderne");
     expect(payload.question).toBe("bonjour");
     expect(payload.niveau).toBe(2);
+    expect(payload.reasoning_effort).toBe("medium");
     expect(events).toEqual(["token"]);
   });
 });

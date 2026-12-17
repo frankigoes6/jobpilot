@@ -291,3 +291,22 @@
 .spinner {
   animation: spin 0.8s linear infinite;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html[data-reduire-animations="true"],
+html[data-reduire-animations="true"] *,
+html[data-reduire-animations="true"] *::before,
+html[data-reduire-animations="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

@@ -35,11 +35,23 @@ export interface ConversationServeur {
 
 export type Niveau = 0 | 1 | 2 | 3;
 
-export const NIVEAUX: { valeur: Niveau; libelle: string }[] = [
-  { valeur: 0, libelle: "N0 : LLM seul" },
-  { valeur: 1, libelle: "N1 : RAG" },
-  { valeur: 2, libelle: "N2 : Agent outils" },
-  { valeur: 3, libelle: "N3 : Agent + critique" },
+export const NIVEAUX: { valeur: Niveau; libelle: string; description: string }[] = [
+  { valeur: 0, libelle: "N0 : LLM seul", description: "Réponse directe, sans outil." },
+  { valeur: 1, libelle: "N1 : RAG", description: "Recherche dans vos documents indexés." },
+  { valeur: 2, libelle: "N2 : Agent outils", description: "Recherche d'offres et rédaction des documents." },
+  { valeur: 3, libelle: "N3 : Agent + critique", description: "Ajoute une critique avant la réponse finale." },
+];
+
+export type EffortRaisonnement = "low" | "medium" | "high";
+
+export const EFFORTS_RAISONNEMENT: {
+  valeur: EffortRaisonnement;
+  libelle: string;
+  description: string;
+}[] = [
+  { valeur: "low", libelle: "Faible", description: "Rapide et économe." },
+  { valeur: "medium", libelle: "Moyen", description: "Équilibre entre vitesse et profondeur." },
+  { valeur: "high", libelle: "Élevé", description: "Plus lent et plus coûteux, réponse plus approfondie." },
 ];
 
 export type TemplateCv = "ats" | "moderne" | "compact";

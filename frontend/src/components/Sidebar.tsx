@@ -25,6 +25,7 @@ interface SidebarProps {
   repliee: boolean;
   onToggleRepliee: () => void;
   syncServeur: boolean;
+  onOuvrirParametres: () => void;
 }
 
 export function Sidebar({
@@ -43,6 +44,7 @@ export function Sidebar({
   repliee,
   onToggleRepliee,
   syncServeur,
+  onOuvrirParametres,
 }: SidebarProps) {
   const [survolCv, setSurvolCv] = useState(false);
   const [chargementCv, setChargementCv] = useState(false);
@@ -235,6 +237,13 @@ export function Sidebar({
             })}
           </ul>
         </nav>
+
+        <div className="border-t-2 border-line px-4 py-3">
+          <Button variant="outline" size="sm" className="w-full justify-start" onClick={onOuvrirParametres}>
+            <Icon nom="gear" className="h-3.5 w-3.5" />
+            Paramètres
+          </Button>
+        </div>
 
         <div className="space-y-4 border-t-2 border-line px-4 py-3">
           <section aria-label="CV personnalisé" className="space-y-2">

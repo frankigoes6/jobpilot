@@ -2,6 +2,7 @@ import type {
   ChatMessage,
   Conversation,
   ConversationCv,
+  EffortRaisonnement,
   Etat,
   Etape,
   EtapeOutil,
@@ -27,6 +28,7 @@ export const LONGUEUR_TITRE = 40;
 export const NIVEAU_DEFAUT: Niveau = 2;
 export const TEMPLATE_CV_DEFAUT: TemplateCv = "ats";
 export const TEMPLATE_LETTRE_DEFAUT: TemplateLettre = "classique";
+export const EFFORT_RAISONNEMENT_DEFAUT: EffortRaisonnement = "low";
 export const TAILLE_CV_MAX = 5 * 1024 * 1024;
 export const EXTENSIONS_CV = [".pdf", ".docx", ".txt", ".md", ".markdown"];
 
@@ -438,6 +440,16 @@ export function normaliserTemplateLettre(valeur: unknown): TemplateLettre {
     : TEMPLATE_LETTRE_DEFAUT;
 }
 
+export function normaliserEffortRaisonnement(valeur: unknown): EffortRaisonnement {
+  return valeur === "low" || valeur === "medium" || valeur === "high"
+    ? valeur
+    : EFFORT_RAISONNEMENT_DEFAUT;
+}
+
+export function normaliserReduireAnimations(valeur: unknown): boolean {
+  return valeur === true;
+}
+
 export function lireFin(data: unknown): FinData | null {
   if (!estObjet(data)) return null;
   const meta = normaliserMeta(data.meta);
@@ -493,6 +505,8 @@ export interface Persistance {
   theme: Theme | null;
   templateCv: TemplateCv;
   templateLettre: TemplateLettre;
+  effortRaisonnement: EffortRaisonnement;
+  reduireAnimations: boolean;
 }
 
 export function lireLocalStorage(): string | null {
@@ -512,6 +526,8 @@ export function chargerPersistance(raw: string | null = lireLocalStorage()): Per
     theme: null,
     templateCv: TEMPLATE_CV_DEFAUT,
     templateLettre: TEMPLATE_LETTRE_DEFAUT,
+    effortRaisonnement: EFFORT_RAISONNEMENT_DEFAUT,
+    reduireAnimations: false,
   });
   if (!raw) return defaut();
   let valeur: unknown;
@@ -528,6 +544,8 @@ export function chargerPersistance(raw: string | null = lireLocalStorage()): Per
     theme: valeur.theme === "light" || valeur.theme === "dark" ? valeur.theme : null,
     templateCv: normaliserTemplateCv(valeur.templateCv),
     templateLettre: normaliserTemplateLettre(valeur.templateLettre),
+    effortRaisonnement: normaliserEffortRaisonnement(valeur.effortRaisonnement),
+    reduireAnimations: normaliserReduireAnimations(valeur.reduireAnimations),
   };
 }
 
