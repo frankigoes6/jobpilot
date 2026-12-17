@@ -150,7 +150,7 @@ export function SettingsModal({
           onClick={onFermer}
           aria-label="Fermer les paramètres"
           title="Fermer"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border-2 border-encre bg-card text-encre shadow-[2px_2px_0_var(--hard-shadow)] transition-all hover:bg-jaune/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bleu focus-visible:ring-offset-2 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border-2 border-encre bg-card text-card-foreground shadow-[2px_2px_0_var(--hard-shadow)] transition-all hover:bg-secondary hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bleu focus-visible:ring-offset-2 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
         >
           <Icon nom="x" />
         </button>
