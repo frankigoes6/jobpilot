@@ -57,8 +57,14 @@ def _resume_fin(nom: str, resultat: dict[str, Any]) -> str:
     if "erreur" in resultat:
         return str(resultat["erreur"])[:300]
     if nom == "rechercher_offres":
-        resume = f"{resultat.get('nombre', 0)} résultat(s)"
+        nombre = resultat.get("nombre", 0)
         offres = resultat.get("offres") or []
+        if resultat.get("live") or resultat.get("sources"):
+            sources = " + ".join(str(s) for s in (resultat.get("sources") or []))
+            libelle = "offre live" if nombre == 1 else "offres live"
+            resume = f"{nombre} {libelle} ({sources})" if sources else f"{nombre} {libelle}"
+        else:
+            resume = f"{nombre} résultat(s)"
         if offres:
             ids = ", ".join(str(offre.get("offre_id", "")) for offre in offres[:5])
             resume += f" : {ids}"

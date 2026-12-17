@@ -850,3 +850,14 @@ def test_chat_sse_streaming_incremental(
     assert debloque.is_set()
     assert [t for t, _ in evenements] == ["token", "token", "fin"]
     assert "".join(d["texte"] for t, d in evenements if t == "token") == "PremierSecond"
+
+
+def test_ressources_api_ne_charge_plus_le_snapshot() -> None:
+    from dataclasses import fields
+
+    from src.api.ressources import Ressources
+
+    noms = {champ.name for champ in fields(Ressources)}
+    assert "offres" not in noms
+    source = (ROOT / "src" / "api" / "ressources.py").read_text(encoding="utf-8")
+    assert "charger_snapshot" not in source

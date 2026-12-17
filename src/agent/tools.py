@@ -68,6 +68,8 @@ class ContexteAgent:
     cv_markdown: str | None = None
     cv_source: str = ""
     recherche_live: Any | None = None
+    repli_snapshot: bool = True
+    base_codes_live: int = 0
     _codes: list[str] = field(default_factory=list, repr=False)
     _bm25: BM25 | None = field(default=None, repr=False)
     _cache_outils: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
@@ -116,7 +118,8 @@ class ContexteAgent:
             for code in self.offres
             if len(code) == 4 and code.startswith("O") and code[1:].isdigit()
         ]
-        code = f"O{max(numeros, default=0) + 1:03d}"
+        base = max([int(self.base_codes_live or 0), *numeros, 0])
+        code = f"O{base + 1:03d}"
         self.offres[code] = offre
         self._ajouts_live += 1
         self._reconstruire_index()
@@ -142,6 +145,121 @@ class ContexteAgent:
 # ---------------------------------------------------------------------------
 
 
+NOMS_SOURCES_LIVE = {
+    "jooble": "Jooble",
+    "labonnealternance": "La bonne alternance",
+}
+
+
+def _rechercher_offres_strict(
+    ctx: ContexteAgent,
+    requete: str,
+    contrat: str,
+    ville: str,
+    limite: int,
+) -> dict[str, Any]:
+    """Recherche live uniquement : jamais de repli ni de fusion snapshot."""
+    if ctx.recherche_live is None:
+        return {
+            "requete": requete,
+            "nombre": 0,
+            "offres": [],
+            "erreur": (
+                "recherche live indisponible : clés Jooble et La bonne alternance "
+                "absentes ou recherche live désactivée (JOBPILOT_LIVE_JOBS=0) ; "
+                "aucune offre snapshot n'est utilisée."
+            ),
+        }
+    try:
+        if hasattr(ctx.recherche_live, "rechercher_detail"):
+            resultat_live = ctx.recherche_live.rechercher_detail(
+                requete, contrat=contrat, ville=ville, limite=limite
+            )
+        else:
+            resultat_live = ctx.recherche_live.rechercher(
+                requete, contrat=contrat, ville=ville, limite=limite
+            )
+    except Exception as exc:  # noqa: BLE001 - message sûr sans détail sensible
+        return {
+            "requete": requete,
+            "nombre": 0,
+            "offres": [],
+            "erreur": (
+                f"échec de la recherche live ({type(exc).__name__}) : "
+                "aucune offre snapshot n'est utilisée."
+            ),
+        }
+    if not isinstance(resultat_live, dict):
+        return {
+            "requete": requete,
+            "nombre": 0,
+            "offres": [],
+            "erreur": (
+                "aucune offre live trouvée : réponse de recherche live vide ; "
+                "aucune offre snapshot n'est utilisée."
+            ),
+        }
+    if resultat_live.get("erreur"):
+        return {
+            "requete": requete,
+            "nombre": 0,
+            "offres": [],
+            "erreur": str(resultat_live["erreur"]),
+        }
+    offres_live = resultat_live.get("offres") or []
+    resultats_live: list[dict[str, Any]] = []
+    vus: set[str] = set()
+    for position, offre in enumerate(offres_live):
+        if len(resultats_live) >= limite:
+            break
+        cle = offre.cle_dedup()
+        if cle in vus:
+            continue
+        code = ctx.ajouter_offre_live(offre)
+        if not code:
+            continue
+        vus.add(cle)
+        resultats_live.append(
+            {
+                "offre_id": code,
+                "titre": offre.titre,
+                "entreprise": offre.entreprise,
+                "ville": offre.ville,
+                "contrat": inferer_contrat(offre),
+                "salaire": offre.salaire,
+                "score_pertinence": round(max(1.0 - position * 0.01, 0.0), 3),
+                "source": NOMS_SOURCES_LIVE.get(offre.source, offre.source),
+            }
+        )
+    if not resultats_live:
+        return {
+            "requete": requete,
+            "nombre": 0,
+            "offres": [],
+            "erreur": (
+                "aucune offre live trouvée (ou plafond de codes live atteint) ; "
+                "aucune offre snapshot n'est utilisée."
+            ),
+        }
+    sources_raw = resultat_live.get("sources") or (
+        [resultat_live.get("source")] if resultat_live.get("source") else []
+    )
+    noms = resultat_live.get("noms_sources") or [
+        NOMS_SOURCES_LIVE.get(str(source), str(source)) for source in sources_raw
+    ]
+    noms = list(dict.fromkeys(str(nom) for nom in noms if nom))
+    if not noms:
+        noms = list(dict.fromkeys(str(item["source"]) for item in resultats_live))
+    return {
+        "requete": requete,
+        "nombre": len(resultats_live),
+        "offres": resultats_live,
+        "source": " + ".join(noms),
+        "sources": noms,
+        "live": True,
+    }
+
+
 def rechercher_offres(
     ctx: ContexteAgent,
     requete: str,
@@ -150,6 +268,8 @@ def rechercher_offres(
     limite: int = 8,
 ) -> dict[str, Any]:
     assert ctx._bm25 is not None
+    if not getattr(ctx, "repli_snapshot", True):
+        return _rechercher_offres_strict(ctx, requete, contrat, ville, limite)
     hits = ctx._bm25.search(requete, k=len(ctx._codes))
     resultats_snapshot: list[dict[str, Any]] = []
     ville_normalisee = normaliser(ville or "")
@@ -452,9 +572,16 @@ def rediger_lettre(
     if cle in ctx._cache_outils:
         return ctx._cache_outils[cle]
     offre = ctx.offres[code]
-    passages = "\n\n".join(
-        f"[{p.id}] {p.texte}" for p in _passages_offre(ctx, code)
-    )
+    passages_offre = _passages_offre(ctx, code)
+    if passages_offre:
+        passages = "\n\n".join(f"[{p.id}] {p.texte}" for p in passages_offre)
+        note_live = ""
+    else:
+        passages = f"Description : {offre.description}"
+        note_live = (
+            "\n- Offre sans passage indexé : ne cite pas de source [Oxxx§n] pour cette "
+            "offre ; appuie-toi sur sa description.\n"
+        )
     cv = "\n\n".join(
         f"[{p.id}] {p.texte}" for p in ctx.passages if p.doc_type == "cv"
     )
@@ -475,7 +602,7 @@ CONSIGNES :
 - Adresse-la à l'entreprise et au poste exacts.
 - Relie deux ou trois exigences de l'offre à des éléments précis du CV.
 - N'invente aucune compétence, expérience ou diplôme.
-- Termine par une section « Sources » listant les passages utilisés, par exemple [O084§1], [CV§8].
+- Termine par une section « Sources » listant les passages utilisés, par exemple [O084§1], [CV§8].{note_live}
 {consignes}"""
 
     resultat = ctx.client.chat(

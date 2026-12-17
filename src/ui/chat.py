@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -123,6 +124,16 @@ def formater_footer(
 def _message_erreur(exc: BaseException) -> str:
     texte = str(exc).replace("\n", " ").strip()
     return f"{type(exc).__name__} : {texte[:500]}" if texte else type(exc).__name__
+
+
+def _base_codes_live(passages: Any) -> int:
+    maximum = 0
+    for passage in passages or []:
+        doc_id = str(getattr(passage, "doc_id", "") or "")
+        trouve = re.fullmatch(r"O(\d+)", doc_id)
+        if trouve:
+            maximum = max(maximum, int(trouve.group(1)))
+    return maximum
 
 
 def _dossier_conversation(base: Path, conv_id: str) -> Path:
@@ -320,7 +331,7 @@ def executer_tour(
         else:
             retriever = ressources.retriever_base
         ctx = ContexteAgent(
-            offres=ressources.offres,
+            offres={},
             passages=ressources.passages,
             profil=ressources.profil,
             client=client,
@@ -331,6 +342,8 @@ def executer_tour(
             confirmer=lambda _: False,
             cv_markdown=cv_markdown,
             cv_source=f"CV importé : {cv['nom']}" if cv else "",
+            repli_snapshot=False,
+            base_codes_live=_base_codes_live(ressources.passages),
         )
         if ctx.recherche_live is None:
             from src.sources.live import obtenir_recherche_live

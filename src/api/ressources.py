@@ -18,7 +18,6 @@ _RESSOURCES: Ressources | None = None
 class Ressources:
     client: Any
     passages: list[Any]
-    offres: dict[str, Any]
     profil: Any
     dense: Any
     retriever_base: Any
@@ -55,32 +54,18 @@ def charger_ressources() -> Ressources:
         from src.llm.client import LLMClient
         from src.matching import charger_profil_cv
         from src.rag.bm25 import BM25
-        from src.rag.corpus import charger_corpus, charger_snapshot
+        from src.rag.corpus import charger_corpus
         from src.rag.dense import DenseIndex
         from src.rag.retriever import HybridRetriever
 
         client = LLMClient()
-        passages, docs = charger_corpus(ROOT / "data" / "corpus")
-        offres_liste = charger_snapshot(
-            ROOT / "data" / "snapshot" / "offers_2026-12-03.json"
-        )
-        code_par_source = {
-            document["source_id"]: document["doc_id"]
-            for document in docs
-            if document["type"] == "offre"
-        }
-        offres = {
-            code_par_source[offre.source_id]: offre
-            for offre in offres_liste
-            if offre.source_id in code_par_source
-        }
+        passages, _ = charger_corpus(ROOT / "data" / "corpus")
         profil = charger_profil_cv(CV_PROJET)
         dense = DenseIndex.load(settings.chemin_index)
         retriever = HybridRetriever(passages, BM25(passages), dense, client)
         _RESSOURCES = Ressources(
             client=client,
             passages=passages,
-            offres=offres,
             profil=profil,
             dense=dense,
             retriever_base=retriever,

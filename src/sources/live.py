@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import threading
 import time
@@ -19,6 +20,10 @@ from src.sources.jooble import JoobleSource, _propre
 
 USER_AGENT = "jobpilot/0.1 (projet academique)"
 LBA_URL = "https://api.apprentissage.beta.gouv.fr/api/job/v1/search"
+NOMS_LISIBLES = {
+    "jooble": "Jooble",
+    "labonnealternance": "La bonne alternance",
+}
 
 MOTS_VIDES = {
     "de", "du", "des", "la", "le", "les", "un", "une", "et", "ou", "en", "au", "aux",
@@ -186,6 +191,25 @@ class RechercheOffresLive:
             while len(self._cache) > self.cache_max_entrees:
                 self._cache.pop(next(iter(self._cache)))
 
+    def _sources_configurees(self, contrat: str) -> list[str]:
+        cle_lba = getattr(self.settings, "la_bonne_alternance_api_key", "") or ""
+        cle_jooble = getattr(self.settings, "jooble_api_key", "") or ""
+        sources: list[str] = []
+        if contrat != "stage" and cle_lba:
+            sources.append("labonnealternance")
+        if cle_jooble:
+            sources.append("jooble")
+        return sources
+
+    def _masquer_secrets(self, texte: str) -> str:
+        for secret in (
+            getattr(self.settings, "la_bonne_alternance_api_key", "") or "",
+            getattr(self.settings, "jooble_api_key", "") or "",
+        ):
+            if secret:
+                texte = texte.replace(secret, "***")
+        return texte
+
     def rechercher(
         self,
         requete: str,
@@ -197,13 +221,7 @@ class RechercheOffresLive:
             requete = str(requete or "")
             contrat = str(contrat or "tous")
             ville = str(ville or "")
-            cle_lba = getattr(self.settings, "la_bonne_alternance_api_key", "") or ""
-            cle_jooble = getattr(self.settings, "jooble_api_key", "") or ""
-            fournisseurs: list[str] = []
-            if contrat != "stage" and cle_lba:
-                fournisseurs.append("labonnealternance")
-            if cle_jooble:
-                fournisseurs.append("jooble")
+            fournisseurs = self._sources_configurees(contrat)
             if not fournisseurs:
                 return None
             for source in fournisseurs:
@@ -226,6 +244,139 @@ class RechercheOffresLive:
         except Exception:  # noqa: BLE001 - le live ne doit jamais casser l'appelant
             return None
 
+    def rechercher_detail(
+        self,
+        requete: str,
+        contrat: str = "tous",
+        ville: str = "",
+        limite: int = 8,
+    ) -> dict[str, Any]:
+        """Recherche tous les fournisseurs applicables avec diagnostic par fournisseur."""
+        try:
+            requete = str(requete or "")
+            contrat = str(contrat or "tous")
+            ville = str(ville or "")
+            limite = int(limite)
+            if str(getattr(self.settings, "jobpilot_live_jobs", "1")).strip() == "0":
+                return {
+                    "offres": [],
+                    "source": "",
+                    "sources": [],
+                    "noms_sources": [],
+                    "fournisseurs": [],
+                    "erreur": (
+                        "recherche live désactivée (JOBPILOT_LIVE_JOBS=0) ; "
+                        "aucune offre snapshot n'est utilisée."
+                    ),
+                }
+            fournisseurs_configures = self._sources_configurees(contrat)
+            if not fournisseurs_configures:
+                return {
+                    "offres": [],
+                    "source": "",
+                    "sources": [],
+                    "noms_sources": [],
+                    "fournisseurs": [],
+                    "erreur": (
+                        "recherche live indisponible : clés Jooble et La bonne alternance "
+                        "absentes pour ce contrat ; aucune offre snapshot n'est utilisée."
+                    ),
+                }
+            details: list[dict[str, Any]] = []
+            offres: list[Offre] = []
+            sources_ok: list[str] = []
+            for source in fournisseurs_configures:
+                detail = self._fournisseur_detail(source, requete, contrat, ville, limite)
+                details.append(
+                    {
+                        "source": source,
+                        "nom": NOMS_LISIBLES[source],
+                        "statut": detail["statut"],
+                        "nombre": len(detail["offres"]),
+                        "erreur": self._masquer_secrets(detail["erreur"]),
+                    }
+                )
+                if detail["offres"]:
+                    sources_ok.append(source)
+                    offres.extend(detail["offres"])
+            noms_ok = [NOMS_LISIBLES[source] for source in sources_ok]
+            if offres:
+                return {
+                    "offres": offres,
+                    "source": " + ".join(noms_ok),
+                    "sources": sources_ok,
+                    "noms_sources": noms_ok,
+                    "fournisseurs": details,
+                }
+            if any(detail["statut"] == "erreur" for detail in details):
+                morceaux = [
+                    f"{detail['nom']} : {detail['erreur'] or 'échec'}"
+                    for detail in details
+                ]
+                message = "échec de la recherche live : " + " ; ".join(morceaux)
+            else:
+                morceaux = [
+                    f"{detail['nom']} : {detail['erreur'] or 'aucune offre'}"
+                    for detail in details
+                ]
+                message = "aucune offre live trouvée (" + " ; ".join(morceaux) + ")"
+            return {
+                "offres": [],
+                "source": "",
+                "sources": [],
+                "noms_sources": [],
+                "fournisseurs": details,
+                "erreur": self._masquer_secrets(message),
+            }
+        except Exception as exc:  # noqa: BLE001 - jamais de clé dans le message
+            return {
+                "offres": [],
+                "source": "",
+                "sources": [],
+                "noms_sources": [],
+                "fournisseurs": [],
+                "erreur": (
+                    f"erreur inattendue lors de la recherche live ({type(exc).__name__}) ; "
+                    "aucune offre snapshot n'est utilisée."
+                ),
+            }
+
+    def _fournisseur_detail(
+        self, source: str, requete: str, contrat: str, ville: str, limite: int
+    ) -> dict[str, Any]:
+        cle = self._cle(source, requete, contrat, ville, limite)
+        touche, valeur = self._lire_cache(cle)
+        if touche:
+            if valeur is not None:
+                offres = list(valeur.get("offres") or [])
+                return {
+                    "source": source,
+                    "offres": offres,
+                    "statut": "ok" if offres else "vide",
+                    "erreur": "",
+                }
+            return {
+                "source": source,
+                "offres": [],
+                "statut": "vide",
+                "erreur": "aucune offre (cache récent)",
+            }
+        if source == "labonnealternance":
+            offres, erreur = self._chercher_lba_detail(requete, contrat, ville, limite)
+        else:
+            offres, erreur = self._chercher_jooble_detail(requete, contrat, ville, limite)
+        erreur = self._masquer_secrets(erreur) if erreur else ""
+        if offres:
+            self._ecrire_cache(cle, {"source": source, "offres": list(offres)})
+            return {"source": source, "offres": offres, "statut": "ok", "erreur": ""}
+        self._ecrire_cache(cle, None)
+        return {
+            "source": source,
+            "offres": [],
+            "statut": "erreur" if erreur else "vide",
+            "erreur": erreur,
+        }
+
     # ------------------------------------------------------------------
     # La bonne alternance
     # ------------------------------------------------------------------
@@ -233,11 +384,19 @@ class RechercheOffresLive:
     def _chercher_lba(
         self, requete: str, contrat: str, ville: str, limite: int
     ) -> list[Offre] | None:
-        if contrat == "stage":
+        offres, erreur = self._chercher_lba_detail(requete, contrat, ville, limite)
+        if erreur:
             return None
+        return offres
+
+    def _chercher_lba_detail(
+        self, requete: str, contrat: str, ville: str, limite: int
+    ) -> tuple[list[Offre], str]:
+        if contrat == "stage":
+            return [], ""
         cle_api = getattr(self.settings, "la_bonne_alternance_api_key", "") or ""
         if not cle_api:
-            return None
+            return [], "clé API absente"
         params: dict[str, Any] = {}
         coordonnees = _coordonnees(ville)
         geolocalise_paris = False
@@ -252,19 +411,32 @@ class RechercheOffresLive:
         }
         try:
             response = httpx.get(LBA_URL, params=params, headers=headers, timeout=self.timeout)
-            raise_for_status = getattr(response, "raise_for_status", None)
-            if callable(raise_for_status):
-                raise_for_status()
-            elif int(getattr(response, "status_code", 200) or 200) >= 400:
-                return None
+        except httpx.TimeoutException:
+            return [], "délai d'attente dépassé (timeout)"
+        except httpx.RequestError:
+            return [], "erreur réseau"
+        except Exception as exc:  # noqa: BLE001 - pas de message brut (peut contenir des secrets)
+            return [], f"erreur inattendue ({type(exc).__name__})"
+        status = int(getattr(response, "status_code", 200) or 200)
+        if status in (401, 403):
+            return [], (
+                f"accès refusé (HTTP {status}) : clé La bonne alternance invalide ou non autorisée"
+            )
+        if status == 429:
+            return [], "limite d'appels atteinte (HTTP 429, 60 appels/min)"
+        if status >= 500:
+            return [], f"service La bonne alternance indisponible (HTTP {status})"
+        if status >= 400:
+            return [], f"erreur HTTP {status}"
+        try:
             data = response.json()
-        except Exception:  # noqa: BLE001 - erreur réseau/HTTP/timeout/JSON -> repli
-            return None
+        except Exception:  # noqa: BLE001 - JSON invalide
+            return [], "réponse JSON invalide"
         if not isinstance(data, dict):
-            return None
+            return [], "réponse invalide"
         jobs = data.get("jobs") or []
         if not isinstance(jobs, list):
-            return None
+            return [], "réponse invalide"
 
         tokens = _tokens_significatifs(requete)
         offres: list[Offre] = []
@@ -281,7 +453,7 @@ class RechercheOffresLive:
             offres.append(offre)
             if len(offres) >= limite:
                 break
-        return offres
+        return offres, ""
 
     def _mapper_lba(self, job: dict[str, Any]) -> Offre | None:
         try:
@@ -352,16 +524,47 @@ class RechercheOffresLive:
     def _chercher_jooble(
         self, requete: str, contrat: str, ville: str, limite: int
     ) -> list[Offre] | None:
+        offres, erreur = self._chercher_jooble_detail(requete, contrat, ville, limite)
+        if erreur:
+            return None
+        return offres
+
+    def _chercher_jooble_detail(
+        self, requete: str, contrat: str, ville: str, limite: int
+    ) -> tuple[list[Offre], str]:
         cle_api = getattr(self.settings, "jooble_api_key", "") or ""
         if not cle_api:
-            return None
+            return [], "clé API absente"
         if not self._reserver_appel_jooble():
-            return None
+            return [], "quota quotidien Jooble atteint (100 appels/jour)"
         try:
             source = JoobleSource(self.settings)
             offres = source.search(requete, location=ville, page=1, timeout=self.timeout)
-        except Exception:  # noqa: BLE001 - erreur réseau/HTTP/timeout -> repli
-            return None
+        except httpx.TimeoutException:
+            return [], "délai d'attente dépassé (timeout)"
+        except httpx.HTTPStatusError as exc:
+            status = int(
+                getattr(getattr(exc, "response", None), "status_code", 0) or 0
+            )
+            if status in (401, 403):
+                return [], (
+                    f"accès refusé (HTTP {status}) : clé Jooble invalide ou non autorisée"
+                )
+            if status == 429:
+                return [], "limite d'appels atteinte (HTTP 429)"
+            if status >= 500:
+                return [], f"service Jooble indisponible (HTTP {status})"
+            if status:
+                return [], f"erreur HTTP {status}"
+            return [], "erreur HTTP Jooble"
+        except httpx.RequestError:
+            return [], "erreur réseau"
+        except (json.JSONDecodeError, ValueError):
+            return [], "réponse JSON invalide"
+        except (AttributeError, TypeError):
+            return [], "réponse invalide"
+        except Exception as exc:  # noqa: BLE001 - jamais le message brut (URL avec clé)
+            return [], f"erreur inattendue ({type(exc).__name__})"
         resultats: list[Offre] = []
         for offre in offres:
             contrat_offre = normaliser(inferer_contrat(offre))
@@ -381,7 +584,7 @@ class RechercheOffresLive:
             resultats.append(offre.model_copy(update={"url": url_sure(offre.url)}))
             if len(resultats) >= limite:
                 break
-        return resultats
+        return resultats, ""
 
 
 _live_lock = threading.Lock()

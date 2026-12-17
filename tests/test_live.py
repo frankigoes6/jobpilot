@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import UTC, date, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,10 +9,16 @@ from typing import Any
 import httpx
 import pytest
 
-from src.agent.tools import ContexteAgent, rechercher_offres, scorer_matching
+from src.agent.tools import (
+    ContexteAgent,
+    consulter_offre,
+    rechercher_offres,
+    rediger_lettre,
+    scorer_matching,
+)
 from src.config import ROOT, settings
 from src.levels import streaming
-from src.schemas import CVProfil, Offre, ReponseRAG
+from src.schemas import CVProfil, Offre, PassageDoc, ReponseRAG
 from src.sources import live as live_mod
 from src.sources.jooble import JoobleSource
 from src.sources.live import (
@@ -400,12 +407,20 @@ def _offres_snapshot() -> dict[str, Offre]:
     return offres
 
 
-def _contexte(offres: dict[str, Offre], recherche_live: Any = None) -> ContexteAgent:
+def _contexte(
+    offres: dict[str, Offre],
+    recherche_live: Any = None,
+    *,
+    repli_snapshot: bool = True,
+    base_codes_live: int = 0,
+) -> ContexteAgent:
     return ContexteAgent(
         offres=offres,
         passages=[],
         profil=CVProfil(nom="Test", competences=["python", "sql"]),
         recherche_live=recherche_live,
+        repli_snapshot=repli_snapshot,
+        base_codes_live=base_codes_live,
     )
 
 
@@ -507,7 +522,9 @@ class _FakeRessources:
         return SimpleNamespace(nom="cv")
 
 
-def _executer_et_capturer(ctx_vus: dict[str, Any], tmp_path: Path) -> None:
+def _executer_et_capturer(
+    ctx_vus: dict[str, Any], tmp_path: Path, ressources: Any = None
+) -> None:
     def faux_flux(niveau, client, question, *, ctx=None, **kwargs):
         ctx_vus["ctx"] = ctx
         yield {"type": "fin", "reponse": ReponseRAG(demande="q", niveau=2, reponse="ok")}
@@ -520,7 +537,7 @@ def _executer_et_capturer(ctx_vus: dict[str, Any], tmp_path: Path) -> None:
                 etat=E.normaliser_etat(None),
                 question="Question",
                 niveau=2,
-                ressources=_FakeRessources(),
+                ressources=ressources if ressources is not None else _FakeRessources(),
                 racine_sortie=tmp_path,
             )
         )
@@ -553,3 +570,317 @@ def test_eval_ne_cable_pas_le_live() -> None:
     assert "obtenir_recherche_live" not in source
     ctx = ContexteAgent(offres={}, passages=[], profil=CVProfil())
     assert ctx.recherche_live is None
+
+
+def _offre_live() -> Offre:
+    return Offre(
+        id="labonnealternance:lba-1",
+        source="labonnealternance",
+        source_id="lba-1",
+        titre="Data Scientist en alternance",
+        entreprise="Acme Data",
+        ville="Paris",
+        contrat="Alternance",
+        description="Python machine learning data",
+        url="https://acme.test/offre",
+        raw={"source": "La bonne alternance"},
+    )
+
+
+def _settings_deux_fournisseurs() -> Any:
+    return SimpleNamespace(
+        la_bonne_alternance_api_key="cle-lba",
+        jooble_api_key="cle-jooble",
+        jooble_base_url="https://fr.jooble.org/api",
+        jobpilot_live_jobs="1",
+    )
+
+
+def test_strict_sans_live_erreur_et_aucune_offre_snapshot() -> None:
+    ctx = _contexte(_offres_snapshot(), None, repli_snapshot=False)
+    resultat = rechercher_offres(ctx, "data analyst", limite=8)
+    assert "erreur" in resultat
+    assert "live" in resultat["erreur"].lower()
+    assert resultat["offres"] == []
+    assert resultat["nombre"] == 0
+
+
+@pytest.mark.parametrize(
+    "fake_live",
+    [
+        _FakeLive(exc=RuntimeError("boom")),
+        _FakeLive(offres=[]),
+    ],
+)
+def test_strict_live_echec_erreur_sans_repli_snapshot(fake_live: Any) -> None:
+    ctx = _contexte(_offres_snapshot(), fake_live, repli_snapshot=False)
+    resultat = rechercher_offres(ctx, "data analyst", limite=8)
+    assert "erreur" in resultat
+    assert resultat["offres"] == []
+    assert "snapshot" in resultat["erreur"] or "live" in resultat["erreur"].lower()
+
+
+def test_strict_live_ok_uniquement_offres_live_et_codes_apres_base() -> None:
+    ctx_snapshot = _contexte(
+        _offres_snapshot(), _FakeLive([_offre_live()]), repli_snapshot=False
+    )
+    resultat = rechercher_offres(ctx_snapshot, "data analyst", limite=8)
+    assert resultat["nombre"] == 1
+    assert [offre["offre_id"] for offre in resultat["offres"]] == ["O269"]
+    assert resultat["offres"][0]["titre"] == "Data Scientist en alternance"
+    assert resultat["sources"] == ["La bonne alternance"]
+    assert "La bonne alternance" in resultat["source"]
+    assert resultat["live"] is True
+    assert ctx_snapshot.offres["O269"].id == "labonnealternance:lba-1"
+
+    ctx_app = _contexte(
+        {}, _FakeLive([_offre_live()]), repli_snapshot=False, base_codes_live=268
+    )
+    resultat_app = rechercher_offres(ctx_app, "data analyst", limite=8)
+    assert [offre["offre_id"] for offre in resultat_app["offres"]] == ["O269"]
+    assert resultat_app["sources"] == ["La bonne alternance"]
+
+
+def test_outils_strict_sur_offre_live_sans_passages(tmp_path: Path) -> None:
+    class FauxClientLettre:
+        def __init__(self) -> None:
+            self.messages: list[dict[str, str]] | None = None
+
+        def chat(self, messages: Any, **kwargs: Any) -> Any:
+            self.messages = messages
+            return SimpleNamespace(
+                text="Madame, Monsieur,\n\nCandidature pour l'offre.\n",
+                finish_reason="stop",
+            )
+
+    client = FauxClientLettre()
+    ctx = ContexteAgent(
+        offres={},
+        passages=[],
+        profil=CVProfil(nom="Test", competences=["python"]),
+        client=client,
+        suivi_path=tmp_path / "suivi.xlsx",
+        sortie_dir=tmp_path / "out",
+        repli_snapshot=False,
+        base_codes_live=268,
+        recherche_live=_FakeLive([_offre_live()]),
+    )
+    resultat = rechercher_offres(ctx, "data", limite=8)
+    code = resultat["offres"][0]["offre_id"]
+    assert code == "O269"
+
+    detail = consulter_offre(ctx, code)
+    assert detail["passages"] == []
+    assert detail["titre"] == "Data Scientist en alternance"
+    assert detail["url"] == "https://acme.test/offre"
+
+    score = scorer_matching(ctx, [code])
+    assert score["classement"][0]["offre_id"] == code
+
+    lettre = rediger_lettre(ctx, code)
+    assert "erreur" not in lettre
+    assert client.messages is not None
+    prompt = client.messages[-1]["content"]
+    assert "Python machine learning data" in prompt
+    assert "ne cite pas de source" in prompt
+    assert lettre["citations"] == []
+    assert lettre["citations_inconnues"] == []
+
+
+def test_detail_un_fournisseur_en_echec_autre_ok(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def faux_get(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("boom")
+
+    compteur = {"post": 0}
+    monkeypatch.setattr(live_mod.httpx, "get", faux_get)
+    monkeypatch.setattr(
+        live_mod.httpx,
+        "post",
+        _faux_post_jooble(
+            compteur,
+            jobs=[
+                {
+                    "id": "j-1",
+                    "title": "Data Analyst Alternance",
+                    "company": "Beta",
+                    "location": "Paris",
+                    "type": "Alternance",
+                    "snippet": "python",
+                    "link": "https://example.test/offre",
+                }
+            ],
+        ),
+    )
+    live = RechercheOffresLive(settings=_settings_deux_fournisseurs())
+    detail = live.rechercher_detail("data", contrat="alternance", ville="Paris", limite=8)
+    assert len(detail["offres"]) == 1
+    assert detail["sources"] == ["jooble"]
+    assert detail["noms_sources"] == ["Jooble"]
+    assert "erreur" not in detail
+    statuts = {d["source"]: d["statut"] for d in detail["fournisseurs"]}
+    assert statuts == {"labonnealternance": "erreur", "jooble": "ok"}
+
+    ctx = _contexte({}, live, repli_snapshot=False)
+    resultat = rechercher_offres(
+        ctx, "data", contrat="alternance", ville="Paris", limite=8
+    )
+    assert resultat["nombre"] == 1
+    assert resultat["sources"] == ["Jooble"]
+    assert "Jooble" in resultat["source"]
+    assert ctx.offres[resultat["offres"][0]["offre_id"]].source == "jooble"
+
+
+def test_detail_deux_fournisseurs_et_resume_live(monkeypatch: pytest.MonkeyPatch) -> None:
+    def faux_get(url: Any, **kwargs: Any) -> Any:
+        return FakeResponse(
+            {"jobs": [_job("lba-1", "Data Analyst Alternance", "Acme", "Paris")]}
+        )
+
+    compteur = {"post": 0}
+    monkeypatch.setattr(live_mod.httpx, "get", faux_get)
+    monkeypatch.setattr(
+        live_mod.httpx,
+        "post",
+        _faux_post_jooble(
+            compteur,
+            jobs=[
+                {
+                    "id": "j-1",
+                    "title": "Data Analyst Alternance",
+                    "company": "Beta",
+                    "location": "Paris",
+                    "type": "Alternance",
+                    "snippet": "python",
+                    "link": "https://example.test/offre",
+                }
+            ],
+        ),
+    )
+    live = RechercheOffresLive(settings=_settings_deux_fournisseurs())
+    detail = live.rechercher_detail("data", contrat="alternance", ville="Paris", limite=8)
+    assert len(detail["offres"]) == 2
+    assert detail["noms_sources"] == ["La bonne alternance", "Jooble"]
+    assert detail["source"] == "La bonne alternance + Jooble"
+
+    ctx = _contexte({}, live, repli_snapshot=False, base_codes_live=268)
+    resultat = rechercher_offres(
+        ctx, "data", contrat="alternance", ville="Paris", limite=8
+    )
+    assert resultat["nombre"] == 2
+    assert resultat["sources"] == ["La bonne alternance", "Jooble"]
+    codes = [offre["offre_id"] for offre in resultat["offres"]]
+    assert codes == ["O269", "O270"]
+    resume = streaming._resume_fin("rechercher_offres", resultat)
+    assert "2 offres live" in resume
+    assert "Jooble" in resume
+    assert "La bonne alternance" in resume
+    assert "O269" in resume
+
+
+def test_erreurs_live_sans_fuite_de_cle(monkeypatch: pytest.MonkeyPatch) -> None:
+    cle_jooble = "cle-jooble-super-secrete-123"
+    s = SimpleNamespace(
+        la_bonne_alternance_api_key="",
+        jooble_api_key=cle_jooble,
+        jooble_base_url="https://fr.jooble.org/api",
+        jobpilot_live_jobs="1",
+    )
+
+    def post_429(url: str, **kwargs: Any) -> Any:
+        assert cle_jooble in url
+        requete = httpx.Request("POST", url)
+        reponse = httpx.Response(429, request=requete)
+        raise httpx.HTTPStatusError(f"HTTP 429 pour {url}", request=requete, response=reponse)
+
+    monkeypatch.setattr(live_mod.httpx, "post", post_429)
+    live = RechercheOffresLive(settings=s)
+    detail = live.rechercher_detail("data", contrat="stage", ville="Paris")
+    texte = json.dumps(detail, ensure_ascii=False)
+    assert "429" in detail["erreur"] or "limite" in detail["erreur"]
+    assert cle_jooble not in texte
+
+    live_quota = RechercheOffresLive(settings=s, max_appels_jooble_jour=0)
+    detail_quota = live_quota.rechercher_detail("data", contrat="stage", ville="Paris")
+    assert "quota" in detail_quota["erreur"].lower()
+    assert cle_jooble not in json.dumps(detail_quota, ensure_ascii=False)
+
+    def post_secret(url: str, **kwargs: Any) -> Any:
+        raise RuntimeError(f"boom {url}")
+
+    monkeypatch.setattr(live_mod.httpx, "post", post_secret)
+    live_generique = RechercheOffresLive(settings=s)
+    detail_generique = live_generique.rechercher_detail(
+        "data", contrat="stage", ville="Paris"
+    )
+    assert cle_jooble not in json.dumps(detail_generique, ensure_ascii=False)
+    assert "RuntimeError" in detail_generique["erreur"]
+
+
+def test_erreurs_lba_et_aucune_offre_distinctes(monkeypatch: pytest.MonkeyPatch) -> None:
+    cle_lba = "cle-lba-secrete"
+    s = SimpleNamespace(
+        la_bonne_alternance_api_key=cle_lba,
+        jooble_api_key="",
+        jooble_base_url="https://fr.jooble.org/api",
+        jobpilot_live_jobs="1",
+    )
+    monkeypatch.setattr(live_mod.httpx, "get", lambda *a, **k: FakeResponse({}, status_code=429))
+    live = RechercheOffresLive(settings=s)
+    detail = live.rechercher_detail("data", contrat="alternance", ville="Paris")
+    assert "429" in detail["erreur"] and "60" in detail["erreur"]
+    assert cle_lba not in json.dumps(detail, ensure_ascii=False)
+
+    monkeypatch.setattr(live_mod.httpx, "get", lambda *a, **k: FakeResponse({"jobs": []}))
+    live_vide = RechercheOffresLive(settings=s)
+    detail_vide = live_vide.rechercher_detail("data", contrat="alternance", ville="Paris")
+    assert "aucune offre live trouvée" in detail_vide["erreur"]
+    assert detail_vide["offres"] == []
+
+
+def test_detail_live_desactive_et_cles_absentes() -> None:
+    s_desactive = SimpleNamespace(
+        la_bonne_alternance_api_key="cle-lba",
+        jooble_api_key="",
+        jooble_base_url="https://fr.jooble.org/api",
+        jobpilot_live_jobs="0",
+    )
+    detail = RechercheOffresLive(settings=s_desactive).rechercher_detail("data")
+    assert "désactivée" in detail["erreur"]
+
+    s_vide = SimpleNamespace(
+        la_bonne_alternance_api_key="",
+        jooble_api_key="",
+        jooble_base_url="https://fr.jooble.org/api",
+        jobpilot_live_jobs="1",
+    )
+    detail_vide = RechercheOffresLive(settings=s_vide).rechercher_detail("data")
+    assert "absentes" in detail_vide["erreur"]
+
+
+def test_executer_tour_cable_mode_strict_offres_vides_et_base_codes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(settings, "la_bonne_alternance_api_key", "cle-factice")
+    monkeypatch.setattr(settings, "jooble_api_key", "")
+    monkeypatch.setattr(settings, "jobpilot_live_jobs", "1")
+    reinitialiser_recherche_live()
+    ressources = _FakeRessources()
+    ressources.passages = [
+        PassageDoc(
+            id="O268§1",
+            doc_id="O268",
+            doc_type="offre",
+            section="Description",
+            numero=1,
+            texte="Data",
+        )
+    ]
+    vus: dict[str, Any] = {}
+    _executer_et_capturer(vus, tmp_path, ressources=ressources)
+    ctx = vus["ctx"]
+    assert ctx.repli_snapshot is False
+    assert ctx.offres == {}
+    assert ctx.base_codes_live == 268
+    assert ctx.recherche_live is not None
