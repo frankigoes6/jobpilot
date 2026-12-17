@@ -11,7 +11,6 @@ from src.agent.loop import (
     _exige_mise_a_jour,
 )
 from src.agent.tools import (
-    OUTILS,
     OUTILS_IRREVERSIBLES,
     executer,
     outils_pour,
@@ -20,9 +19,6 @@ from src.agent.tools import (
 )
 
 OUTILS_SUIVI = {"lire_suivi", "mettre_a_jour_suivi"}
-OUTILS_SANS_SUIVI = [
-    outil for outil in OUTILS if outil["function"]["name"] not in OUTILS_SUIVI
-]
 from src.citations import est_abstention, extraire_citations
 from src.config import settings as default_settings
 from src.levels.common import SYSTEM_PROMPT, prompt_n1
