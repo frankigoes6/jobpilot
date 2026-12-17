@@ -6,95 +6,105 @@
 <style>
   @page {
     size: A4;
-    margin: 12mm 14mm 11mm 14mm;
+    margin: 10mm 12mm 9mm 12mm;
   }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html, body { margin: 0; padding: 0; }
   body {
     font-family: "Segoe UI", "Calibri", Arial, sans-serif;
-    font-size: 11.1pt;
-    line-height: 1.55;
+    font-size: 9.85pt;
+    line-height: 1.48;
     color: #17202a;
   }
   header.title {
-    border-bottom: 2.8pt solid #1f4e79;
-    padding-bottom: 7pt;
-    margin-bottom: 8pt;
+    border-bottom: 2.6pt solid #1f4e79;
+    padding-bottom: 6pt;
+    margin-bottom: 7pt;
   }
   h1 {
-    font-size: 20pt;
+    font-size: 18pt;
     line-height: 1.15;
     color: #1f4e79;
-    margin: 0 0 6pt 0;
+    margin: 0 0 5pt 0;
     letter-spacing: -0.2pt;
   }
   .meta {
-    font-size: 9.8pt;
-    line-height: 1.65;
+    font-size: 9.2pt;
+    line-height: 1.58;
     color: #2c3e50;
   }
+  .meta p { margin: 0 0 2pt 0; }
   .meta strong { color: #17202a; }
   .meta a { color: #1f4e79; text-decoration: none; }
 
   .defs {
     background: #f6f9fc;
     border: 0.7pt solid #c5d8ea;
-    border-left: 3.5pt solid #1f4e79;
+    border-left: 3.2pt solid #1f4e79;
     border-radius: 3pt;
-    padding: 6pt 11pt 5pt 11pt;
-    margin: 0 0 8pt 0;
+    padding: 5pt 10pt 4.5pt 10pt;
+    margin: 0 0 7pt 0;
     break-inside: avoid;
     page-break-inside: avoid;
   }
   .defs .defs-title {
-    font-size: 10.3pt;
+    font-size: 10pt;
     font-weight: 700;
     color: #1f4e79;
-    margin: 0 0 3.5pt 0;
+    margin: 0 0 3pt 0;
   }
   .defs dl {
     margin: 0;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    column-gap: 18pt;
-    row-gap: 0.8pt;
+    column-gap: 16pt;
+    row-gap: 0.6pt;
   }
-  .defs .def { margin: 0; font-size: 8.4pt; line-height: 1.34; color: #24313f; }
+  .defs .def { margin: 0; font-size: 7.95pt; line-height: 1.34; color: #24313f; }
   .defs dt { display: inline; font-weight: 700; color: #1f4e79; }
   .defs dd { display: inline; margin: 0; }
 
   h2 {
-    font-size: 13.5pt;
+    font-size: 12.1pt;
     color: #1f4e79;
-    margin: 5pt 0 2pt 0;
-    padding: 0 0 2pt 6pt;
+    margin: 6pt 0 2.5pt 0;
+    padding: 0 0 1.5pt 6pt;
     border-bottom: 0.9pt solid #b9cfe3;
-    border-left: 3.5pt solid #1f4e79;
+    border-left: 3.2pt solid #1f4e79;
     page-break-after: avoid;
     break-after: avoid;
   }
-  p { margin: 0 0 4pt 0; text-align: left; }
-  ul, ol { margin: 2pt 0 4pt 0; padding-left: 16pt; }
+  h3 {
+    font-size: 10pt;
+    color: #1f4e79;
+    margin: 5.5pt 0 2.2pt 0;
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+  p { margin: 0 0 3.5pt 0; text-align: left; }
+  ul, ol { margin: 1.5pt 0 3.5pt 0; padding-left: 15pt; }
   li { margin: 0 0 2pt 0; }
+  ol.errors { margin-top: 1pt; }
+  ol.errors li { margin-bottom: 1.3pt; font-size: 9.4pt; line-height: 1.42; }
   code {
     font-family: "Consolas", "Cascadia Mono", monospace;
-    font-size: 9pt;
+    font-size: 8.2pt;
     background: #eef3f8;
-    padding: 0 1.6pt;
+    padding: 0 1.4pt;
     border-radius: 1.5pt;
   }
   table {
     width: 100%;
     border-collapse: collapse;
-    margin: 3pt 0 5pt 0;
-    font-size: 9.2pt;
-    line-height: 1.33;
+    margin: 2.5pt 0 4.5pt 0;
+    font-size: 8.55pt;
+    line-height: 1.32;
     page-break-inside: avoid;
     break-inside: avoid;
   }
   th, td {
     border: 0.5pt solid #a9bccf;
-    padding: 2.2pt 5.5pt;
+    padding: 1.9pt 4.5pt;
     vertical-align: top;
   }
   th {
@@ -105,58 +115,36 @@
   }
   td.num, th.num { text-align: right; white-space: nowrap; }
   tbody tr:nth-child(even) td { background: #f3f7fb; }
-  table.sec2 { font-size: 8.8pt; }
-  table.sec2 th, table.sec2 td { padding: 2.4pt 5pt; }
-  h4 { page-break-after: avoid; break-after: avoid; }
-  .subhead { font-size: 10.2pt; color: #1f4e79; margin: 7pt 0 2.5pt 0; }
-  .note { font-size: 9pt; color: #4a5a6a; margin: 0 0 6pt 0; }
-  .tight li { margin-bottom: 1.3pt; }
+  table.sec2 { font-size: 8.3pt; }
+  table.crit td:last-child, table.crit th:last-child { white-space: nowrap; }
+  table.crit th:nth-child(1) { width: 25%; }
+  table.crit th:nth-child(2) { width: 17%; }
+  table.sec2 th, table.sec2 td { padding: 2pt 4.5pt; }
+  .note { font-size: 8.4pt; color: #4a5a6a; margin: 0 0 3.5pt 0; }
   .avoid { page-break-inside: avoid; break-inside: avoid; }
   .cards {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 9pt;
-    margin: 4pt 0 9pt 0;
+    gap: 7pt;
+    margin: 3pt 0 6pt 0;
     page-break-inside: avoid;
     break-inside: avoid;
   }
   .card {
     border: 0.6pt solid #c5d8ea;
-    border-top: 2.8pt solid #1f4e79;
+    border-top: 2.5pt solid #1f4e79;
     border-radius: 3pt;
     background: #f8fbfe;
-    padding: 5pt 6pt;
+    padding: 4pt 5pt;
     text-align: center;
   }
-  .card .val { font-size: 13pt; font-weight: 700; color: #1f4e79; line-height: 1.2; }
-  .card .lbl { font-size: 8.2pt; color: #3d4e5f; line-height: 1.3; }
-  .fmt-cards {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 5pt 10pt;
-    margin: 2pt 0 4pt 0;
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-  .fcard {
-    border: 0.6pt solid #c5d8ea;
-    border-left: 2.5pt solid #1f4e79;
-    border-radius: 3pt;
-    background: #f8fbfe;
-    padding: 3.5pt 7pt;
-    font-size: 9pt;
-    line-height: 1.32;
-  }
-  .fcard strong { color: #1f4e79; }
-  .err-block { break-inside: avoid; page-break-inside: avoid; }
-  .err-level { font-weight: 700; color: #1f4e79; margin: 5pt 0 1pt 0; font-size: 10.3pt; page-break-after: avoid; break-after: avoid; }
-  ol.errors { margin-top: 1pt; }
-  ol.errors li { margin-bottom: 0.5pt; font-size: 9.9pt; line-height: 1.4; }
+  .card .val { font-size: 12.2pt; font-weight: 700; color: #1f4e79; line-height: 1.2; }
+  .card .lbl { font-size: 7.8pt; color: #3d4e5f; line-height: 1.3; margin-top: 1pt; }
   .footer {
     margin-top: 4pt;
     padding-top: 2.5pt;
     border-top: 0.6pt solid #b9cfe3;
-    font-size: 8.6pt;
+    font-size: 8pt;
     color: #536273;
     display: flex;
     justify-content: space-between;
@@ -168,47 +156,52 @@
 <header class="title">
   <h1>JobPilot : assistant de candidature sourcé et mesuré</h1>
   <div class="meta">
-    <strong>Équipe</strong> : Denis Vautrin, Mathis Bretonne, Frank Braud, Ing5, ECE Paris, parcours Texte · <strong>Projet</strong> : « IA générative · DATA&amp;IA App », 17 décembre 2026<br>
-    <strong>Dépôt</strong> : <a href="https://github.com/frankigoes6/jobpilot">https://github.com/frankigoes6/jobpilot</a><br>
-    <strong>Démo</strong> : <a href="https://jobpilot-m0h0.onrender.com">https://jobpilot-m0h0.onrender.com</a> · identifiant <code>jury</code> · mot de passe <code>5WT_g7a_FzMkyzui3BXcc2NS</code> · cold start ~1 min (Render Free)
+    <p><strong>Équipe</strong> : Denis Vautrin, Mathis Bretonne, Frank Braud, Ing5, ECE Paris, parcours Texte. <strong>Projet</strong> : « IA générative · DATA&amp;IA App », 17 décembre 2026.</p>
+    <p><strong>Dépôt</strong> : <a href="https://github.com/frankigoes6/jobpilot">https://github.com/frankigoes6/jobpilot</a></p>
+    <p><strong>Démo</strong> : <a href="https://jobpilot-m0h0.onrender.com">https://jobpilot-m0h0.onrender.com</a> (identifiant <code>jury</code>, mot de passe <code>5WT_g7a_FzMkyzui3BXcc2NS</code>). Le service est hébergé sur Render Free, avec un démarrage à froid (cold start) d'environ 1 min.</p>
   </div>
 </header>
 
 <div class="defs">
   <div class="defs-title">Définitions</div>
   <dl>
-    <div class="def"><dt>LLM</dt><dd> : modèle de langue génératif ; ici <code>deepseek-v4.1-flash</code> seul.</dd></div>
-    <div class="def"><dt>RAG</dt><dd> : répond à partir de passages retrouvés et cités.</dd></div>
-    <div class="def"><dt>BM25</dt><dd> : score lexical requête / passage.</dd></div>
-    <div class="def"><dt>Embeddings</dt><dd> : vecteurs denses, proximité sémantique.</dd></div>
-    <div class="def"><dt>RRF</dt><dd> : fusion des classements par rang.</dd></div>
+    <div class="def"><dt>LLM</dt><dd> : modèle de langue génératif ; dans ce projet, seul <code>deepseek-v4.1-flash</code> est utilisé.</dd></div>
+    <div class="def"><dt>RAG</dt><dd> : approche qui répond à partir de passages retrouvés et cités.</dd></div>
+    <div class="def"><dt>BM25</dt><dd> : score lexical entre une requête et un passage.</dd></div>
+    <div class="def"><dt>Embeddings</dt><dd> : vecteurs denses utilisés pour mesurer la proximité sémantique.</dd></div>
+    <div class="def"><dt>RRF</dt><dd> : méthode de fusion des classements fondée sur le rang.</dd></div>
     <div class="def"><dt>Agent outillé</dt><dd> : LLM qui appelle des outils en boucle.</dd></div>
-    <div class="def"><dt>Critique</dt><dd> : second passage LLM qui vérifie (2 max).</dd></div>
-    <div class="def"><dt>Hallucination</dt><dd> : affirmation non soutenue par les sources.</dd></div>
-    <div class="def"><dt>Abstention</dt><dd> : « je ne sais pas » sans source pertinente.</dd></div>
-    <div class="def"><dt>pass^3</dt><dd> : cas réussi aux 3 essais.</dd></div>
-    <div class="def"><dt>Recall@5</dt><dd> : passages annotés retrouvés dans le top 5.</dd></div>
+    <div class="def"><dt>Critique</dt><dd> : second passage du LLM qui vérifie la réponse, deux fois au maximum.</dd></div>
+    <div class="def"><dt>Hallucination</dt><dd> : affirmation qui n'est pas soutenue par les sources.</dd></div>
+    <div class="def"><dt>Abstention</dt><dd> : réponse « je ne sais pas » lorsqu'aucune source pertinente n'est disponible.</dd></div>
+    <div class="def"><dt>pass^3</dt><dd> : cas réussi aux 3 essais indépendants.</dd></div>
+    <div class="def"><dt>Recall@5</dt><dd> : part des passages annotés retrouvés dans le top 5.</dd></div>
     <div class="def"><dt>Snapshot</dt><dd> : copie figée des 268 offres (03/12/2026).</dd></div>
-    <div class="def"><dt>ATS</dt><dd> : logiciel de tri de CV.</dd></div>
+    <div class="def"><dt>ATS</dt><dd> : logiciel de tri de CV ; ici, la version du CV adaptée à l'offre.</dd></div>
   </dl>
 </div>
 
 <h2>1. Problème et utilisateur</h2>
-<p>Étudiant (data &amp; IA) en recherche de stage/alternance : offres adaptées, lettre <strong>sourcée</strong>, CV <strong>ATS</strong>, suivi sans tableur. Objet : la <strong>mesure</strong> — 4 niveaux, 40 cas gelés, un changement à la fois.</p>
-<ul class="tight">
-  <li><strong>N0 (LLM seul)</strong> : référence, sans documents ni outils.</li>
-  <li><strong>N1 (RAG)</strong> : BM25 + embeddings + RRF maison, 604 passages, citations <code>[O###§n]</code> / <code>[F##§n]</code> / <code>[CV§n]</code>, abstention.</li>
-  <li><strong>N2 (agent outillé)</strong> : boucle maison sans LangChain/LangGraph, 9 outils (<code>rechercher_offres</code>, <code>rechercher_corpus</code>, <code>consulter_offre</code>, <code>scorer_matching</code>, <code>rediger_lettre</code>, <code>verifier_lettre</code>, <code>adapter_cv</code>, <code>lire_suivi</code>, <code>mettre_a_jour_suivi</code>), confirmation obligatoire avant écriture Excel.</li>
-  <li><strong>N3 (agent critique)</strong> : critique + autocorrection anti-hallucination (2 itérations max).</li>
+<p>Le projet s'adresse à un étudiant en data &amp; IA en recherche de stage ou d'alternance. Il vise à lui fournir des offres adaptées, une lettre <strong>sourcée</strong>, un CV <strong>ATS</strong> et un suivi sans tableur. L'objet du rapport est la <strong>mesure</strong> : quatre niveaux sont comparés sur 40 cas gelés, avec un seul changement à la fois entre chaque niveau.</p>
+<ul>
+  <li><strong>N0 (LLM seul)</strong> : niveau de référence, sans documents ni outils.</li>
+  <li><strong>N1 (RAG)</strong> : combine BM25, les embeddings et une fusion RRF maison sur 604 passages ; les réponses citent leurs sources avec les formats <code>[O###§n]</code>, <code>[F##§n]</code> et <code>[CV§n]</code>, et le système peut s'abstenir.</li>
+  <li><strong>N2 (agent outillé)</strong> : boucle d'agent maison, sans LangChain ni LangGraph, équipée de 9 outils (<code>rechercher_offres</code>, <code>rechercher_corpus</code>, <code>consulter_offre</code>, <code>scorer_matching</code>, <code>rediger_lettre</code>, <code>verifier_lettre</code>, <code>adapter_cv</code>, <code>lire_suivi</code>, <code>mettre_a_jour_suivi</code>). Une confirmation est obligatoire avant toute écriture Excel.</li>
+  <li><strong>N3 (agent critique)</strong> : ajoute une critique et une autocorrection anti-hallucination, avec 2 itérations maximum.</li>
 </ul>
-<div class="fmt-cards">
-  <div class="fcard"><strong>Frontend / Backend</strong> : FastAPI + React 19 / TS / Vite / assistant-ui, sur Render.</div>
-  <div class="fcard"><strong>Streaming</strong> : SSE token par token N0–N3, étapes d'outils, sources, artefacts, coût/tokens ; pastilles <code>Oxxx</code> ; cookie de session.</div>
-  <div class="fcard"><strong>Conversations / CV</strong> : sidebar multi-conversations ; CV glissé-déposé (PDF, DOCX, TXT, MD), sans écraser <code>data/cv/cv.md</code> ; Turso sinon SQLite <code>out/ui_state/jobpilot.db</code> + repli navigateur.</div>
-  <div class="fcard"><strong>Live strict</strong> : Jooble + La bonne alternance ; cache +10 min / -30 s (type d'erreur réel) ; isolation fournisseur ; codes &gt; O268 (O269+) ; erreurs FR sans clé ; aucun repli/fusion snapshot ; éval/CLI <code>repli_snapshot=True</code>.</div>
-  <div class="fcard"><strong>Excel</strong> : backend/CLI seul (M01, M04, M09, M10, MD01, MD02) ; l'UI ne l'expose plus.</div>
-  <div class="fcard"><strong>Qualité</strong> : 174 tests backend, 50 frontend (8 fichiers), <code>ruff</code>, build Vite ; retirés <code>adzuna</code>, <code>typer</code>/<code>shellingham</code>, helpers, health checks.</div>
-</div>
+<table>
+  <thead>
+    <tr><th>Interface</th><th>Description</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Frontend / Backend</td><td>Le frontend et le backend reposent sur FastAPI et React 19 avec TypeScript, Vite et assistant-ui ; l'ensemble est déployé sur Render.</td></tr>
+    <tr><td>Streaming</td><td>Les réponses sont diffusées en SSE token par token pour N0 à N3, avec les étapes d'outils, les sources, les artefacts et le coût en tokens ; l'interface affiche des pastilles <code>Oxxx</code> et utilise un cookie de session.</td></tr>
+    <tr><td>Conversations / CV</td><td>La barre latérale gère plusieurs conversations. Un CV peut être glissé-déposé (PDF, DOCX, TXT ou MD) sans écraser <code>data/cv/cv.md</code>. La persistance utilise Turso s'il est disponible, sinon SQLite dans <code>out/ui_state/jobpilot.db</code>, avec un repli navigateur.</td></tr>
+    <tr><td>Live strict</td><td>Les offres proviennent de Jooble et de La bonne alternance. Le cache applique +10 min / -30 s (type d'erreur réel). Chaque fournisseur est isolé, les codes au-delà de O268 (O269+) sont gérés, les erreurs sont en français même sans clé, et aucun repli ni fusion avec le snapshot n'est autorisé. L'évaluation et la CLI utilisent <code>repli_snapshot=True</code>.</td></tr>
+    <tr><td>Excel</td><td>L'écriture Excel reste réservée au backend et à la CLI (M01, M04, M09, M10, MD01, MD02) ; l'interface ne l'expose plus.</td></tr>
+    <tr><td>Qualité</td><td>La suite compte 174 tests backend et 50 tests frontend répartis dans 8 fichiers, avec <code>ruff</code> et le build Vite. Les éléments retirés sont <code>adzuna</code>, <code>typer</code>/<code>shellingham</code>, les helpers et les health checks.</td></tr>
+  </tbody>
+</table>
 
 <h2>2. Données et licences</h2>
 <table class="sec2">
@@ -216,28 +209,29 @@
     <tr><th>Donnée</th><th>Source</th><th>Licence / conditions</th><th>Taille</th></tr>
   </thead>
   <tbody>
-    <tr><td>Offres</td><td>Jooble (clé gratuite)</td><td>CGU : perso./académique, pas de redistribution</td><td>snapshot 268 offres (16 requêtes, 03/12/2026)</td></tr>
+    <tr><td>Offres</td><td>Jooble (clé gratuite)</td><td>CGU : usage personnel ou académique, pas de redistribution</td><td>snapshot 268 offres (16 requêtes, 03/12/2026)</td></tr>
     <tr><td>CV</td><td>personnel</td><td>consentement écrit</td><td>1 CV, 3 420 caractères</td></tr>
     <tr><td>Fiches métiers</td><td>équipe</td><td>CC BY 4.0</td><td>12 fiches (~8 000 caractères)</td></tr>
   </tbody>
 </table>
-<p>Snapshot pour l'éval ; live seul en app. 0 donnée recruteur. Corpus : <strong>604 passages</strong>.</p>
+<p>Le snapshot sert uniquement à l'évaluation, tandis que l'application fonctionne seulement en live. Le projet ne contient aucune donnée de recruteur. Le corpus compte <strong>604 passages</strong>.</p>
 
 <h2>3. Protocole d'évaluation et métriques</h2>
-<ul class="tight">
-  <li><strong>Jeu gelé</strong> <code>eval/cases.jsonl</code> v7 : <strong>40 cas</strong> = 20 documents, 10 multi-étapes, 5 abstention, 5 clarification ; gelé avant N1, corrections v4 à v7.</li>
-  <li><strong>Modèle unique</strong> <code>deepseek-v4.1-flash</code> via OpenCode Go, température 0, <code>reasoning_effort=low</code>, k = 8 ; <strong>15 meilleures offres</strong> (BM25 + embeddings + score métier sur 268) au LLM.</li>
-  <li><strong>Mesures live sans cache</strong>, 15–16 déc. 2026 : <code>results.csv</code> 160 lignes, <code>results_pass3.csv</code> 240, <code>results_durs.csv</code> 54, tous 0 <code>cache_hit</code> ; revue 20 lettres : 2 lecteurs IA indépendants non humains + arbitre IA (3 désaccords).</li>
-  <li><strong>Recalcul</strong> : <code>eval/eval.py</code> produit chaque chiffre ; commandes README : <code>--run --niveaux 0 1 2 3 --no-cache</code>, <code>--essais 3</code>, <code>--cases eval/cases_durs.jsonl</code>, <code>scripts/revue_lettres.py --generer --verifier</code>.</li>
-  <li><strong>Critères chiffrés</strong> (<code>fiche_theme.md</code>) : exactitude ≥ 80 % (20 docs), Recall@5 ≥ 0,75, 0 affirmation non sourcée sur 20 lettres N3, <code>pass^3</code> ≥ 70 % (10 multi-étapes), abstention 5/5 sans sur-abstention.</li>
+<ul>
+  <li><strong>Jeu gelé.</strong> Le fichier <code>eval/cases.jsonl</code> (version v7) contient <strong>40 cas</strong> : 20 documents, 10 multi-étapes, 5 abstentions et 5 clarifications. Il a été gelé avant N1, avec des corrections de la v4 à la v7.</li>
+  <li><strong>Modèle unique.</strong> Tous les niveaux utilisent <code>deepseek-v4.1-flash</code> via OpenCode Go, avec une température de 0, <code>reasoning_effort=low</code> et k = 8. Les <strong>15 meilleures offres</strong> (BM25, embeddings et score métier sur les 268 offres) sont envoyées au LLM.</li>
+  <li><strong>Mesures live sans cache.</strong> Les mesures ont été réalisées les 15 et 16 décembre 2026 : <code>results.csv</code> compte 160 lignes, <code>results_pass3.csv</code> 240 lignes et <code>results_durs.csv</code> 54 lignes, tous avec 0 <code>cache_hit</code>. La revue des 20 lettres a mobilisé 2 lecteurs IA indépendants non humains et un arbitre IA, avec 3 désaccords.</li>
+  <li><strong>Recalcul.</strong> <code>eval/eval.py</code> produit chaque chiffre. Les commandes du README sont <code>--run --niveaux 0 1 2 3 --no-cache</code>, <code>--essais 3</code>, <code>--cases eval/cases_durs.jsonl</code> et <code>scripts/revue_lettres.py --generer --verifier</code>.</li>
+  <li><strong>Critères chiffrés</strong> (<code>fiche_theme.md</code>). Le projet exige une exactitude ≥ 80 % sur 20 documents, un Recall@5 ≥ 0,75, 0 affirmation non sourcée sur 20 lettres N3, un <code>pass^3</code> ≥ 70 % sur 10 multi-étapes et une abstention de 5/5 sans sur-abstention.</li>
 </ul>
 
 <h2>4. Résultats</h2>
+<p><strong>Chiffres clés.</strong> Le succès global progresse de 10 à 26, puis à 40 et 40 sur 40 cas. L'exactitude atteint 1,00 en N1, N2 et N3 (0,15 en N0). Le pass^3 vaut 38/40 en N2 et 38/40 en N3 (95 %), avec un succès par essai de 117/120 (97,5 %) et 118/120 (98,3 %). Le coût total des 3 CSV live est de 0,2435 $ pour 454 lignes, soit environ 2 h 30.</p>
 <div class="cards">
-  <div class="card"><div class="val" style="font-size:11.4pt; padding-top:1.9pt;">10 → 26 → 40 → 40</div><div class="lbl">succès global /40, N0 → N3</div></div>
-  <div class="card"><div class="val">1,00</div><div class="lbl">exactitude N1/N2/N3 (0,15 N0)</div></div>
-  <div class="card"><div class="val">38/40 · 38/40</div><div class="lbl">pass^3 N2 · N3 (95 %) · succès/essai 97,5 % · 98,3 %</div></div>
-  <div class="card"><div class="val">0,2435 $</div><div class="lbl">3 CSV live, 454 lignes, ≈ 2 h 30</div></div>
+  <div class="card"><div class="val" style="font-size:10.8pt; padding-top:2pt;">10 → 26 → 40 → 40</div><div class="lbl">succès global sur 40 cas, de N0 à N3</div></div>
+  <div class="card"><div class="val">1,00</div><div class="lbl">exactitude en N1, N2 et N3 (0,15 en N0)</div></div>
+  <div class="card"><div class="val">38/40 · 38/40</div><div class="lbl">pass^3 en N2 et N3 (95 %) ; succès par essai 97,5 % et 98,3 %</div></div>
+  <div class="card"><div class="val">0,2435 $</div><div class="lbl">coût des 3 CSV live (454 lignes, ≈ 2 h 30)</div></div>
 </div>
 <table>
   <thead>
@@ -257,8 +251,8 @@
     <tr><td>Latence moyenne / médiane</td><td class="num">2,65 / 2,12 s</td><td class="num">2,79 / 2,28 s</td><td class="num">7,09 / 4,65 s</td><td class="num">6,91 / 4,47 s</td></tr>
   </tbody>
 </table>
-<p class="note">Référence 7 déc. : N0 12/40 (vs 10/40) sur A01/A04 — dérive du modèle, code inchangé.</p>
-<p><strong>Cas par cas.</strong> N0→N1 : <strong>+17 / -1</strong> (A05, clarification). N1→N2 : <strong>+14 / -0</strong> (A01, A03, A04, A05, M01–M10). N2→N3 : <strong>0 / 0</strong> au succès auto, 3 corrections de lettres (gain qualitatif).</p>
+<p class="note">Référence du 7 décembre : N0 obtient 12/40 (contre 10/40), sur A01 et A04 ; il s'agit d'une dérive du modèle, le code est inchangé.</p>
+<p><strong>Cas par cas.</strong> De N0 à N1, le bilan est de <strong>+17 / -1</strong> (perte sur A05, clarification). De N1 à N2, il est de <strong>+14 / -0</strong> (A01, A03, A04, A05, M01 à M10). De N2 à N3, il est de <strong>0 / 0</strong> au succès automatique, avec 3 corrections de lettres qui constituent un gain qualitatif.</p>
 
 <table>
   <thead>
@@ -272,17 +266,18 @@
   </tbody>
 </table>
 
-<ul class="tight">
-  <li><strong>Multi-étapes pass^3</strong> : 10/10 aux 2 niveaux (100 %, ≥ 70 %).</li>
-  <li><strong>Instables</strong> : N2 D13 [✓,·,·], S05 [✓,✓,·] ; N3 D13 [·,✓,✓], S05 [·,✓,✓] — faux négatifs heuristique ; troncature N3 M03 e3 (<code>finish_reason=length</code>), succès = 1.</li>
-  <li><strong>Durci</strong> : SD03 0/3 aux 2 niveaux, réponse correcte (« aucune mention de Spark », « Spark n'y figure pas ») ; MD01 N2 2/3 (e3 sans lettre O010), N3 3/3.</li>
-  <li><strong>Revue 20 lettres</strong> : 17 accords ; 3 arbitrages : O199 2/0→0, O009 1/2→1, O039 2/1→0. Score 2 (13) : O207, O192, O190, O178, O101, O015, O154, O182, O145, O126, O113, O213, O046. Score 1 : O009, O031. Score 0 : O001, O199, O230, O220, O039. <strong>Critère non atteint.</strong></li>
-  <li><strong>Auto</strong> : 0 citation inconnue, 0 hors offre, 0 compétence non sourcée ; 10 <code>ok</code> / 10 <code>corriger</code> : 4 critiques tronqués (O207, O192, O126, O001 ; réponse vide / <code>finish_reason=length</code>, <code>max_tokens</code> 4000/2500) + 6 alertes (O190, O178, O009, O230, O220, O031).</li>
-  <li><strong>Cause racine</strong> : <code>inferer_contrat</code> (<code>docs.json</code>) lit « hors stage / alternance » comme contrat : O001 Temps plein 47 k€ (« Data Engineering hors stage et alternance »), O220 CDI (« hors stage(s) ou alternance »), O230 Intérimaire (« CDI Intérimaire, CDI Apprenant ou alternance »), O199/O039 contrat vide (« stages ou projets académiques » attendu). O220 ajoute « écouter, partager » hors CV§5 ; O009 « en traitement de données » (Thales = images) et qualités « mobilisées en projets » (CV§5 les liste) ; O031 Java/SQL (CV§3 : C/Python).</li>
-  <li><strong>Coûts</strong> : 3 CSV ≈ <strong>0,2435 $</strong> (hors lettres/critique revue), ≈ 2 h 30 ; coûts liste indicatifs allowance OpenCode Go ; tokens/latences mesurés.</li>
+<ul>
+  <li><strong>Multi-étapes pass^3</strong> : le score est de 10/10 aux 2 niveaux (100 %, au-dessus du seuil de 70 %).</li>
+  <li><strong>Instabilité</strong> : N2 échoue sur D13 [✓,·,·] et S05 [✓,✓,·], tandis que N3 échoue sur D13 [·,✓,✓] et S05 [·,✓,✓] ; ce sont des faux négatifs de l'heuristique. La troncature N3 sur M03 e3 (<code>finish_reason=length</code>) est comptée comme un succès = 1.</li>
+  <li><strong>Jeu durci</strong> : SD03 obtient 0/3 aux 2 niveaux alors que la réponse est correcte (« aucune mention de Spark », « Spark n'y figure pas »). MD01 obtient 2/3 en N2 (e3 sans lettre O010) et 3/3 en N3.</li>
+  <li><strong>Revue des 20 lettres</strong> : 17 accords et 3 arbitrages : O199 passe de 2/0 à 0, O009 de 1/2 à 1 et O039 de 2/1 à 0. Le score 2 concerne 13 lettres (O207, O192, O190, O178, O101, O015, O154, O182, O145, O126, O113, O213, O046), le score 1 en concerne 2 (O009, O031) et le score 0 en concerne 5 (O001, O199, O230, O220, O039). <strong>Le critère n'est pas atteint.</strong></li>
+  <li><strong>Auto</strong> : le contrôle ne relève 0 citation inconnue, 0 hors offre et 0 compétence non sourcée. Les 20 lettres se répartissent en 10 <code>ok</code> et 10 <code>corriger</code> : 4 critiques tronqués (O207, O192, O126, O001 ; réponse vide / <code>finish_reason=length</code>, <code>max_tokens</code> 4000/2500) et 6 alertes (O190, O178, O009, O230, O220, O031).</li>
+  <li><strong>Cause racine</strong> : <code>inferer_contrat</code> (<code>docs.json</code>) lit « hors stage / alternance » comme un contrat. O001 est Temps plein 47 k€ (« Data Engineering hors stage et alternance »), O220 est CDI (« hors stage(s) ou alternance »), O230 est Intérimaire (« CDI Intérimaire, CDI Apprenant ou alternance »), et O199/O039 ont un contrat vide alors que « stages ou projets académiques » était attendu. O220 ajoute « écouter, partager » hors CV§5 ; O009 ajoute « en traitement de données » (Thales = images) et des qualités « mobilisées en projets » alors que CV§5 les liste ; O031 ajoute Java/SQL alors que CV§3 indique C/Python.</li>
+  <li><strong>Coûts</strong> : les 3 CSV coûtent environ <strong>0,2435 $</strong> (hors lettres et critique de revue), pour environ 2 h 30. Les coûts liste sont indicatifs (allowance OpenCode Go) ; les tokens et les latences sont mesurés.</li>
 </ul>
-<h4 class="subhead">Synthèse des critères chiffrés (fiche de thème)</h4>
-<table>
+
+<h3>Synthèse des critères chiffrés (fiche de thème)</h3>
+<table class="crit">
   <thead>
     <tr><th>Critère</th><th>Seuil</th><th>Résultat</th><th>Statut</th></tr>
   </thead>
@@ -294,82 +289,80 @@
     <tr><td>0 affirmation non sourcée (20 lettres N3)</td><td>0 sur 20</td><td>13 score 2, 2 score 1, 5 score 0 ; 17 accords / 3 arbitrages ; lecteurs IA non humains</td><td><strong>Non atteint</strong></td></tr>
   </tbody>
 </table>
-<h4 class="subhead">Détail des coûts mesurés (coût liste, hors lettres et critique revue)</h4>
+
+<h3>Détail des coûts mesurés (coût liste, hors lettres et critique revue)</h3>
 <table>
   <thead>
     <tr><th>Run</th><th class="num">Lignes</th><th class="num">Niveaux</th><th class="num">Coût liste</th></tr>
   </thead>
   <tbody>
-    <tr><td><code>results/results.csv</code> — officiel, 1 essai</td><td class="num">160</td><td class="num">N0 à N3</td><td class="num">0,059129 $</td></tr>
-    <tr><td><code>results/results_pass3.csv</code> — pass^3, 3 essais</td><td class="num">240</td><td class="num">N2, N3</td><td class="num">0,129947 $</td></tr>
-    <tr><td><code>results/results_durs.csv</code> — durci, 3 essais</td><td class="num">54</td><td class="num">N2, N3</td><td class="num">0,054379 $</td></tr>
+    <tr><td><code>results/results.csv</code> (officiel, 1 essai)</td><td class="num">160</td><td class="num">N0 à N3</td><td class="num">0,059129 $</td></tr>
+    <tr><td><code>results/results_pass3.csv</code> (pass^3, 3 essais)</td><td class="num">240</td><td class="num">N2, N3</td><td class="num">0,129947 $</td></tr>
+    <tr><td><code>results/results_durs.csv</code> (durci, 3 essais)</td><td class="num">54</td><td class="num">N2, N3</td><td class="num">0,054379 $</td></tr>
     <tr><td><strong>Total live (15–16 déc., ≈ 2 h 30)</strong></td><td class="num">454</td><td class="num">-</td><td class="num"><strong>0,243455 $</strong></td></tr>
   </tbody>
 </table>
 
 <h2>5. Analyse d'erreurs (au moins 5 par niveau)</h2>
-<div class="err-level">Niveau 0 — LLM seul, 10/40</div>
+<h3>Niveau 0 (LLM seul, 10/40)</h3>
 <ol class="errors">
-  <li>D01 (AWS) : « Je ne sais pas. » (pas de corpus).</li>
-  <li>D05 (O084), D19 (O268) : abstention salaire.</li>
-  <li>D14 (CV) : CV non fourni.</li>
-  <li>A03 : abstention, pas de question critères.</li>
-  <li>A01/A04, M01–M10 : 0/10 ; 10/40 vs 12/40 (7 déc.) = dérive.</li>
+  <li>D01 (AWS) répond « Je ne sais pas. » faute de corpus.</li>
+  <li>D05 (O084) et D19 (O268) s'abstiennent sur le salaire.</li>
+  <li>D14 (CV) échoue car le CV n'est pas fourni.</li>
+  <li>A03 s'abstient, faute de question sur les critères.</li>
+  <li>A01/A04 et M01 à M10 obtiennent 0/10 ; le score de 10/40 contre 12/40 le 7 décembre s'explique par une dérive du modèle.</li>
 </ol>
-<div class="err-block">
-<div class="err-level">Niveau 1 — RAG, 26/40</div>
+<h3>Niveau 1 (RAG, 26/40)</h3>
 <ol class="errors">
-  <li>A01 : « Je ne sais pas. » (domaine non demandé).</li>
-  <li>A03 : répond (O054/O072) sans demander de critères.</li>
-  <li>A04 : « Je ne sais pas. » (pas d'offre de référence).</li>
-  <li>A05 : abstention au lieu de limite + alternative ; seule perte N0→N1.</li>
-  <li>M01–M10 : 0/10 (aucun outil).</li>
-  <li>Recall@5 0,933 &lt; 1,00 ; exactitude 1,00.</li>
+  <li>A01 répond « Je ne sais pas. » car le domaine n'est pas demandé.</li>
+  <li>A03 répond (O054/O072) sans demander les critères.</li>
+  <li>A04 répond « Je ne sais pas. » faute d'offre de référence.</li>
+  <li>A05 s'abstient au lieu de donner une limite et une alternative ; c'est la seule perte de N0 à N1.</li>
+  <li>M01 à M10 obtiennent 0/10, faute d'outil.</li>
+  <li>Le Recall@5 de 0,933 reste inférieur à 1,00, tandis que l'exactitude atteint 1,00.</li>
 </ol>
-</div>
-<div class="err-level">Niveau 2 — agent, 40/40, mais</div>
+<h3>Niveau 2 (agent, 40/40, mais)</h3>
 <ol class="errors">
-  <li>D13 [✓,·,·], S05 [✓,✓,·] : faux négatifs heuristique / <code>constat_absence</code>.</li>
-  <li>SD03 0/3 (réponse correcte).</li>
-  <li>MD01 e3 : lettre O010 omise → 2/3.</li>
-  <li>Recall@5 0,767 &lt; N1 0,933 (sans passages) ; exactitude 1,00.</li>
-  <li>Coût ×~2,7, tokens ×~8 vs N1 (0,024251 $ / 398 434 vs 0,009114 $ / 39 905) ; latence 7,09 s, max ~51 s.</li>
+  <li>D13 [✓,·,·] et S05 [✓,✓,·] sont des faux négatifs de l'heuristique ou de <code>constat_absence</code>.</li>
+  <li>SD03 obtient 0/3 alors que la réponse est correcte.</li>
+  <li>MD01 e3 omet la lettre O010, ce qui donne 2/3.</li>
+  <li>Le Recall@5 de 0,767 est inférieur à celui de N1 (0,933), car aucun passage n'est fourni ; l'exactitude reste à 1,00.</li>
+  <li>Le coût est multiplié par environ 2,7 et les tokens par environ 8 par rapport à N1 (0,024251 $ / 398 434 contre 0,009114 $ / 39 905) ; la latence atteint 7,09 s en moyenne, avec un maximum d'environ 51 s.</li>
 </ol>
-<div class="err-level">Niveau 3 — critique, 40/40, gain qualitatif</div>
+<h3>Niveau 3 (critique, 40/40, gain qualitatif)</h3>
 <ol class="errors">
-  <li>Gain fidélité, 0/0 auto (0 gain auto) ; 3 corrections/40 (M01, M03, M05) ; pass^3 : 11 (M01×3, M03×2, M05, M08, M10×4).</li>
-  <li>4 critiques tronqués (O207, O192, O126, O001 ; <code>max_tokens</code> 4000/2500, réponse vide / <code>finish_reason=length</code>) → « corriger ».</li>
-  <li>6 alertes auto (O190, O178, O009, O230, O220, O031), ≠ revue.</li>
-  <li>SD03 0/3 (comme N2).</li>
-  <li>Troncature M03 e3 (<code>finish_reason=length</code>) notée réussie ; latence max ~41 s.</li>
-  <li>Revue : 13 score 2, 2 score 1, 5 score 0 ; critère non atteint (cause <code>inferer_contrat</code>).</li>
+  <li>Le gain porte sur la fidélité : 0/0 au contrôle automatique (0 gain automatique), 3 corrections sur 40 (M01, M03, M05), et le pass^3 enregistre 11 cas (M01×3, M03×2, M05, M08, M10×4).</li>
+  <li>4 critiques sont tronqués (O207, O192, O126, O001 ; <code>max_tokens</code> 4000/2500, réponse vide / <code>finish_reason=length</code>), ce qui déclenche « corriger ».</li>
+  <li>6 alertes automatiques sont émises (O190, O178, O009, O230, O220, O031), différentes de la revue.</li>
+  <li>SD03 obtient 0/3, comme en N2.</li>
+  <li>La troncature de M03 e3 (<code>finish_reason=length</code>) est notée comme réussie ; la latence maximale est d'environ 41 s.</li>
+  <li>La revue relève 13 scores 2, 2 scores 1 et 5 scores 0 ; le critère n'est pas atteint, à cause de <code>inferer_contrat</code>.</li>
 </ol>
 
 <h2>6. Limites et écarts</h2>
-<ul class="tight">
-  <li><strong>Données</strong> : snapshot Jooble 03/12/2026 ; éval mono-CV ; UI : autres CV (hors éval).</li>
-  <li><strong>Heuristiques</strong> : faux négatifs D13, S05, SD03.</li>
-  <li><strong>Dérive N0</strong> : 10/40 vs 12/40 (7 déc., A01/A04), code inchangé.</li>
-  <li><strong>Critique</strong> : 4 troncatures ; revue IA non humaine + arbitre → critère non atteint.</li>
-  <li><strong>Modèle / coûts</strong> : 1 fournisseur (OpenCode Go) ; coûts liste indicatifs, pas des factures.</li>
-  <li><strong>Récupération / livrable</strong> : pas de reranking ; éval snapshot sans live ; app live only (Jooble + LBA, caches 10 min / 30 s, isolation, sans repli ni fusion ; quota ~100 req/jour) ; 0 <code>cache_hit</code>.</li>
-  <li><strong>Déploiement</strong> : Render Free (cold start ~1 min, disque éphémère) ; Turso si configuré ; 1 seul couple identifiant / mot de passe.</li>
+<ul>
+  <li><strong>Données.</strong> L'évaluation repose sur le snapshot Jooble du 03/12/2026 et sur un seul CV ; l'interface accepte d'autres CV, mais ils restent hors évaluation.</li>
+  <li><strong>Heuristiques.</strong> Les faux négatifs concernent D13, S05 et SD03.</li>
+  <li><strong>Dérive de N0.</strong> Le score est de 10/40 contre 12/40 le 7 décembre (A01/A04), à code inchangé.</li>
+  <li><strong>Critique.</strong> 4 troncatures ont été observées, et la revue, réalisée par une IA non humaine avec un arbitre, conduit à un critère non atteint.</li>
+  <li><strong>Modèle et coûts.</strong> Un seul fournisseur (OpenCode Go) est utilisé ; les coûts liste sont indicatifs et ne sont pas des factures.</li>
+  <li><strong>Récupération et livrable.</strong> Aucun reranking n'est appliqué, l'évaluation utilise le snapshot sans live et l'application fonctionne uniquement en live (Jooble et LBA, caches de 10 min et 30 s, isolation, sans repli ni fusion, quota d'environ 100 req/jour) ; aucun <code>cache_hit</code> n'a été relevé.</li>
+  <li><strong>Déploiement.</strong> Le service tourne sur Render Free (cold start d'environ 1 min, disque éphémère) ; Turso est utilisé s'il est configuré ; un seul couple identifiant / mot de passe existe.</li>
 </ul>
 
 <h2>7. Usage des assistants IA</h2>
-<ul class="tight">
-  <li><strong>Périmètre</strong> : codage (backend, frontend, scripts, tests) et rédaction (README, rapport, script vidéo).</li>
-  <li><strong>Traçabilité</strong> : chiffres via <code>eval/eval.py</code> + CSV ; 0 copier-coller de conversation ; appels via <code>src/llm/client.py</code> (modèle/version journalisés).</li>
-  <li><strong>Revue 20 lettres</strong> : 2 lecteurs IA non humains + arbitre, pas de double lecture humaine.</li>
+<ul>
+  <li><strong>Périmètre.</strong> L'IA a servi au codage (backend, frontend, scripts et tests) ainsi qu'à la rédaction (README, rapport et script vidéo).</li>
+  <li><strong>Traçabilité.</strong> Les chiffres proviennent de <code>eval/eval.py</code> et des CSV ; aucun copier-coller de conversation n'a été utilisé, et les appels passent par <code>src/llm/client.py</code> avec le modèle et sa version journalisés.</li>
+  <li><strong>Revue des 20 lettres.</strong> La revue a mobilisé 2 lecteurs IA indépendants non humains et un arbitre IA, sans double lecture humaine.</li>
 </ul>
 
 <h2>8. Conclusion et reproductibilité</h2>
-<ul class="tight">
-  <li><strong>Commandes</strong> : <code>uv sync</code> ; <code>uv run pytest -q</code> (174 backend) ; <code>uv run ruff check src eval scripts tests</code> ; <code>cd frontend; npm test -- --run</code> (50 frontend, 8 fichiers) ; <code>npm run build</code> (README : eval, revue).</li>
-  <li><strong>Atteints</strong> : exactitude 1,00 N1–N3 ; Recall@5 0,933/0,767/0,850 ; abstention 5/5 ; pass^3 10/10.</li>
-  <li><strong>Non atteint</strong> : 0 affirmation non sourcée (13 fidèles, 2 mineurs, 5 non fidèles ; revue IA + arbitre) ; cause <code>inferer_contrat</code> ; 0 alerte pré-contrôle ; 4 critiques tronqués.</li>
-  <li><strong>Synthèse</strong> : le RAG gagne les faits, l'agent l'action, le critique la fidélité — à un coût à arbitrer.</li>
-
+<ul>
+  <li><strong>Commandes.</strong> Exécuter <code>uv sync</code>, puis <code>uv run pytest -q</code> (174 tests backend), <code>uv run ruff check src eval scripts tests</code>, <code>cd frontend; npm test -- --run</code> (50 tests frontend dans 8 fichiers) et <code>npm run build</code> ; le README détaille l'évaluation et la revue.</li>
+  <li><strong>Atteints.</strong> L'exactitude est de 1,00 en N1, N2 et N3, le Recall@5 vaut 0,933/0,767/0,850, l'abstention est de 5/5 et le pass^3 de 10/10.</li>
+  <li><strong>Non atteint.</strong> Le critère de 0 affirmation non sourcée n'est pas satisfait (13 lettres fidèles, 2 mineures et 5 non fidèles, selon la revue IA avec arbitre) ; la cause est <code>inferer_contrat</code>, on note 0 alerte pré-contrôle et 4 critiques tronqués.</li>
+  <li><strong>Synthèse.</strong> Le RAG gagne sur les faits, l'agent sur l'action et le critique sur la fidélité, à un coût qu'il faut arbitrer.</li>
 </ul>
 
 <div class="footer">
