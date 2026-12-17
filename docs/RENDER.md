@@ -4,7 +4,8 @@
 
 - Application : <https://jobpilot-m0h0.onrender.com>
 - Health check : <https://jobpilot-m0h0.onrender.com/api/health>
-- Authentification : identifiants de démo transmis séparément, hors dépôt.
+- Authentification : `jury` / `5WT_g7a_FzMkyzui3BXcc2NS` (identiques au README).
+- Cold start : ~1 min (plan Free).
 
 ## Architecture de déploiement
 
