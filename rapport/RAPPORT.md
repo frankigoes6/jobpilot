@@ -57,7 +57,7 @@ Snapshot pour l'éval ; live seul en app. 0 donnée recruteur. Corpus : **604 pa
 
 ## 4. Résultats
 
-**Chiffres clés** : succès global 10 → 26 → 40 → 40 /40 · exactitude 1,00 en N1/N2/N3 (0,15 N0) · pass^3 38/40 N2 et 38/40 N3 (97,5 % · 98,3 %) · 0,2435 $ sur 3 CSV live, 454 lignes, ≈ 2 h 30.
+**Chiffres clés** : succès global 10 → 26 → 40 → 40 /40 · exactitude 1,00 en N1/N2/N3 (0,15 N0) · pass^3 38/40 N2 et 38/40 N3 (95 %) · succès par essai 117/120 (97,5 %) et 118/120 (98,3 %) · 0,2435 $ sur 3 CSV live, 454 lignes, ≈ 2 h 30.
 
 | Mesure | N0 (LLM seul) | N1 (RAG) | N2 (agent) | N3 (critique) |
 |---|---:|---:|---:|---:|
@@ -79,8 +79,8 @@ Snapshot pour l'éval ; live seul en app. 0 donnée recruteur. Corpus : **604 pa
 
 | Série (répétitions) | Niveau | pass^3 | Succès bruts | Corrections | Coût liste | Latence moy. | Tokens |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `pass^3` officiel (40 × 3) | N2 | **38/40** (97,5 %) | 117/120 | 0 | 0,065914 $ | 7,67 s | 990 227 |
-| `pass^3` officiel (40 × 3) | N3 | **38/40** (98,3 %) | 118/120 | 11 | 0,064033 $ | 7,65 s | 953 711 |
+| `pass^3` officiel (40 × 3) | N2 | **38/40** (95 %) | 117/120 | 0 | 0,065914 $ | 7,67 s | 990 227 |
+| `pass^3` officiel (40 × 3) | N3 | **38/40** (95 %) | 118/120 | 11 | 0,064033 $ | 7,65 s | 953 711 |
 | Jeu durci (9 × 3) | N2 | **7/9** | 23/27 | 0 | 0,026358 $ | - | - |
 | Jeu durci (9 × 3) | N3 | **8/9** | 24/27 | 2 | 0,028021 $ | - | - |
 
