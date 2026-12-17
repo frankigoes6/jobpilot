@@ -7,7 +7,9 @@ Dépôt : <https://github.com/frankigoes6/jobpilot> (branche `main`).
 ## Accès à la démo
 
 - URL : <https://jobpilot-m0h0.onrender.com>
-- Accès protégé par identifiant et mot de passe (cookie de session). Les identifiants sont transmis séparément, hors dépôt ; aucun secret n'est versionné.
+- Identifiant : `jury`
+- Mot de passe : `5WT_g7a_FzMkyzui3BXcc2NS`
+- Accès protégé par cookie de session (identifiants de démonstration pour le jury) ; aucun autre secret n'est versionné dans le dépôt.
 - Render plan Free : prévoir environ 1 min de cold start au premier accès.
 
 ## Ce que fait l'application
