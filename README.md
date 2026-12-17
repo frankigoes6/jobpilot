@@ -51,7 +51,7 @@ Mesures live sans cache (15-16 décembre 2026), modèle `deepseek-v4.1-flash` vi
 - **Revue des 20 lettres** (deux lecteurs **IA indépendants**, non humains, avec un troisième lecteur IA pour 3 désaccords ; `results/revue_lettres.csv`) : **17 accords, 3 désaccords arbitrés** — O199 (L1=2, L2=0, arbitre=0), O009 (L1=1, L2=2, arbitre=1), O039 (L1=2, L2=1, arbitre=0). Bilan retenu : **13 lettres fidèles (score 2)**, **2 glissements mineurs (score 1 : O009, O031)**, **5 non fidèles (score 0 : O001, O199, O230, O220, O039)**. Le critère **« 0 affirmation non sourcée sur les 20 lettres » n'est pas atteint**. Pré-contrôles automatiques : 0 citation inconnue, 0 citation hors offre, 0 compétence non sourcée ; les 4 critiques automatiques tronquées (O207, O192, O126, O001) et les alertes liées à des passages CV tronqués (O190, O178, O009, O031, O220, O230) sont à distinguer de la revue. Cause racine des 5 non-fidélités : l'inférence de contrat par mots-clés (`inferer_contrat`) sur des formules du snapshot comme « hors stage / alternance » produit des passages `[Oxxx§1]` au contrat erroné ; les lettres présentent alors le poste en alternance ou en stage alors que le snapshot (source de vérité) indique Temps plein (O001), CDI (O220), Intérimaire (O230) ou un contrat vide (O199, O039), ces deux dernières confondant une exigence d'expérience avec le contrat. O009 et O031 sont des glissements de formulation (stages « en traitement de données » au pluriel ; Java/SQL présentés comme mobilisés dans plusieurs projets alors que CV§3 n'atteste que C/Python).
 - **Coût cumulé** des 3 CSV d'évaluation : **0,243455 $**.
 
-Données brutes et synthèse : [`results/`](results/) (`results.csv`, `results_pass3.csv`, `results_durs.csv`, `revue_lettres.csv`, `premiers_resultats.md`).
+Données brutes : [`results/`](results/) (`results.csv`, `results_pass3.csv`, `results_durs.csv`, `revue_lettres.csv`).
 
 ## Stack et architecture
 
@@ -59,10 +59,9 @@ FastAPI (backend) + React 19 / TypeScript / Vite / `@assistant-ui/react` (fronte
 
 ## Documentation
 
-- [`docs/PASSATION.md`](docs/PASSATION.md) : état détaillé du dépôt, chiffres et limites.
 - [`docs/RENDER.md`](docs/RENDER.md) : déploiement Render et variables.
 - [`docs/PERSISTANCE.md`](docs/PERSISTANCE.md) : persistance Turso / SQLite.
-- [`docs/GITHUB.md`](docs/GITHUB.md) : publication et workflow Git.
+- [`docs/screens/`](docs/screens/) : captures de l'interface.
 - [`rapport/RAPPORT.pdf`](rapport/RAPPORT.pdf) (4 pages), sources `rapport/RAPPORT.md` et `rapport/rapport.html`.
 - [`rapport/SCRIPT_VIDEO.md`](rapport/SCRIPT_VIDEO.md) : script de la vidéo de démonstration.
 - [`eval/README.md`](eval/README.md) : protocole et jeu de test.
