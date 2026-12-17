@@ -64,13 +64,9 @@ Données brutes : [`results/`](results/) (`results.csv`, `results_pass3.csv`, `r
 
 ## Stack et architecture
 
-FastAPI (backend) + React 19 / TypeScript / Vite / `@assistant-ui/react` (frontend) ; modèle et embeddings via OpenCode Go ; classement déterministe BM25 + embeddings + RRF ; agent maison sans framework (9 outils) ; sources d'offres live Jooble et La bonne alternance ; Turso optionnel pour la persistance partagée ; `eval/eval.py` reste sur le snapshot versionné comme référence gelée. Tests : `uv run pytest -q` (174 passed backend), `cd frontend && npm test -- --run` (50 passed, 8 fichiers), `uv run ruff check src eval scripts tests` propre, `npm run build` OK.
+FastAPI (backend) + React 19 / TypeScript / Vite / `@assistant-ui/react` (frontend) ; modèle et embeddings via OpenCode Go ; classement déterministe BM25 + embeddings + RRF ; agent maison sans framework (9 outils) ; sources d'offres live Jooble et La bonne alternance ; Turso optionnel pour la persistance partagée ; `eval/eval.py` reste sur le snapshot versionné comme référence gelée. Tests : `uv run pytest -q` (174 passed backend), `cd frontend && npm test -- --run` (56 passed, 8 fichiers), `uv run ruff check src eval scripts tests` propre, `npm run build` OK.
 
 ## Documentation
 
-- [`docs/RENDER.md`](docs/RENDER.md) : déploiement Render et variables.
-- [`docs/PERSISTANCE.md`](docs/PERSISTANCE.md) : persistance Turso / SQLite.
-- [`docs/screens/`](docs/screens/) : captures de l'interface.
-- [`rapport/RAPPORT.pdf`](rapport/RAPPORT.pdf) (4 pages), sources `rapport/RAPPORT.md` et `rapport/rapport.html`.
-- [`rapport/SCRIPT_VIDEO.md`](rapport/SCRIPT_VIDEO.md) : script de la vidéo de démonstration.
+- [`rapport/RAPPORT.pdf`](rapport/RAPPORT.pdf) (4 pages).
 - [`eval/README.md`](eval/README.md) : protocole et jeu de test.
