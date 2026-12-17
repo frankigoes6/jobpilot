@@ -1,5 +1,7 @@
 # JobPilot - assistant de candidature sourcé et mesuré
 
+🎥 [Vidéo de démonstration (7 min 39)](rapport/demo.mp4)
+
 Projet **« IA générative · DATA&IA App »**, parcours **Texte** (LLM, RAG, agent), ECE Paris Ing5.
 Équipe : Denis Vautrin, Mathis Bretonne, Frank Braud.
 Dépôt : <https://github.com/frankigoes6/jobpilot> (branche `main`).
