@@ -11,7 +11,6 @@ class Niveau3:
     """Agent critique : vérifie les lettres produites et corrige les problèmes."""
 
     def __init__(self, client: Any, ctx: ContexteAgent) -> None:
-        self.client = client
         self.ctx = ctx
         self.n2 = Niveau2(client, ctx)
 

@@ -43,14 +43,6 @@ class LLMResult:
     finish_reason: str | None = None
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
 
-    @property
-    def message(self) -> dict[str, Any]:
-        return self.raw.get("choices", [{}])[0].get("message", {})
-
-    @property
-    def usage(self) -> dict[str, Any]:
-        return self.raw.get("usage", {}) or {}
-
 
 @dataclass
 class EvenementFlux:

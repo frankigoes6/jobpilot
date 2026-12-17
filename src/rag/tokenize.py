@@ -40,10 +40,3 @@ def tokeniser(texte: str) -> list[str]:
         for mot in re.findall(r"[a-z0-9]+", normaliser(texte))
         if mot not in STOPWORDS
     ]
-
-
-def mots_cles(texte: str, limite: int = 12) -> list[str]:
-    """Mots-clés fréquents d'un texte, pour l'affichage et le matching."""
-    from collections import Counter
-
-    return [mot for mot, _ in Counter(tokeniser(texte)).most_common(limite)]

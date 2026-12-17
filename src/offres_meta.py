@@ -10,18 +10,6 @@ _CODE_PASSAGE = re.compile(r"^(O\d{3})§")
 _BALISE = re.compile(r"<[^>]+>")
 _ESPACES = re.compile(r"\s+")
 
-CHAMPS_OFFRE = (
-    "code",
-    "titre",
-    "entreprise",
-    "ville",
-    "contrat",
-    "url",
-    "source",
-    "source_label",
-    "description",
-)
-
 
 def url_sure(url: Any) -> str:
     """Ne garde une URL que si c'est une URL http/https absolue."""

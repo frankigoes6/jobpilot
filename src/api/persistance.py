@@ -359,21 +359,6 @@ _cle_magasin: tuple[str, str, str] | None = None
 _verrou_magasin = threading.Lock()
 
 
-def creer_magasin(
-    *,
-    turso_database_url: str = "",
-    turso_auth_token: str = "",
-    chemin_local: str | Path | None = None,
-    transport: httpx.BaseTransport | None = None,
-) -> Magasin:
-    return Magasin(
-        turso_database_url=turso_database_url,
-        turso_auth_token=turso_auth_token,
-        chemin_local=chemin_local,
-        transport=transport,
-    )
-
-
 def obtenir_magasin() -> Magasin:
     """Instance par défaut, recréée si la configuration change (tests/env)."""
     global _magasin, _cle_magasin
