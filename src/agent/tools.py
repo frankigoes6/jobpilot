@@ -1008,6 +1008,32 @@ OUTILS: list[dict[str, Any]] = [
     },
 ]
 
+DESCRIPTION_RECHERCHER_OFFRES_LIVE = (
+    "Recherche des offres en ligne (live) par mots-clés, contrat et ville. "
+    "Par défaut, tous les contrats : utile pour une question factuelle. "
+    "Pour une recherche de candidature, passe 'stage_ou_alternance'."
+)
+
+
+def outils_pour(repli_snapshot: bool = True) -> list[dict[str, Any]]:
+    if repli_snapshot:
+        return OUTILS
+    return [
+        (
+            {
+                **outil,
+                "function": {
+                    **outil["function"],
+                    "description": DESCRIPTION_RECHERCHER_OFFRES_LIVE,
+                },
+            }
+            if outil["function"]["name"] == "rechercher_offres"
+            else outil
+        )
+        for outil in OUTILS
+    ]
+
+
 OUTILS_PAR_NOM: dict[str, Callable[..., dict[str, Any]]] = {
     "rechercher_offres": rechercher_offres,
     "rechercher_corpus": rechercher_corpus,

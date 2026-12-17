@@ -861,3 +861,65 @@ def test_ressources_api_ne_charge_plus_le_snapshot() -> None:
     assert "offres" not in noms
     source = (ROOT / "src" / "api" / "ressources.py").read_text(encoding="utf-8")
     assert "charger_snapshot" not in source
+
+
+def test_charger_ressources_comportemental_sans_snapshot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src import matching as matching_mod
+    from src.api import ressources as ressources_mod
+    from src.llm import client as client_mod
+    from src.rag import bm25 as bm25_mod
+    from src.rag import corpus as corpus_mod
+    from src.rag import dense as dense_mod
+    from src.rag import retriever as retriever_mod
+
+    appels: list[str] = []
+
+    class FakeClient:
+        pass
+
+    class FakeBM25:
+        def __init__(self, passages: Any) -> None:
+            self.passages = passages
+
+    class FakeDense:
+        @staticmethod
+        def load(chemin: Path) -> Any:
+            appels.append("dense:" + str(chemin))
+            return object()
+
+    class FakeRetriever:
+        def __init__(self, passages: Any, bm25: Any, dense: Any, client: Any) -> None:
+            appels.append("retriever")
+            self.passages = passages
+
+    def charger_corpus_factice(dossier: Path) -> tuple[list[Any], list[Any]]:
+        appels.append("corpus:" + str(dossier))
+        return [], []
+
+    def charger_profil_factice(chemin: Path) -> CVProfil:
+        appels.append("profil:" + str(chemin))
+        return CVProfil(nom="Test")
+
+    def interdit_snapshot(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("charger_snapshot ne doit pas être appelé")
+
+    monkeypatch.setattr(client_mod, "LLMClient", FakeClient)
+    monkeypatch.setattr(matching_mod, "charger_profil_cv", charger_profil_factice)
+    monkeypatch.setattr(bm25_mod, "BM25", FakeBM25)
+    monkeypatch.setattr(corpus_mod, "charger_corpus", charger_corpus_factice)
+    monkeypatch.setattr(corpus_mod, "charger_snapshot", interdit_snapshot)
+    monkeypatch.setattr(dense_mod, "DenseIndex", FakeDense)
+    monkeypatch.setattr(retriever_mod, "HybridRetriever", FakeRetriever)
+    monkeypatch.setattr(ressources_mod, "_RESSOURCES", None)
+
+    ressources = ressources_mod.charger_ressources()
+    assert isinstance(ressources, ressources_mod.Ressources)
+    assert ressources.passages == []
+    assert ressources.retriever_base.passages == []
+    assert not hasattr(ressources, "offres")
+    assert any(appel.startswith("corpus:") for appel in appels)
+    assert any(appel.startswith("profil:") for appel in appels)
+    assert any(appel.startswith("dense:") for appel in appels)
+    assert "retriever" in appels

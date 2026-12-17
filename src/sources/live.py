@@ -183,7 +183,8 @@ class RechercheOffresLive:
             return True, valeur
 
     def _ecrire_cache(self, cle: tuple, valeur: Any) -> None:
-        ttl = self.cache_ttl if valeur is not None else self.cache_ttl_negatif
+        positif = isinstance(valeur, dict) and bool(valeur.get("offres"))
+        ttl = self.cache_ttl if positif else self.cache_ttl_negatif
         expiration = time.monotonic() + ttl
         with self._lock:
             self._cache.pop(cle, None)
@@ -228,7 +229,7 @@ class RechercheOffresLive:
                 cle = self._cle(source, requete, contrat, ville, limite)
                 touche, valeur = self._lire_cache(cle)
                 if touche:
-                    if valeur is not None:
+                    if valeur is not None and valeur.get("offres"):
                         return {"source": valeur["source"], "offres": list(valeur["offres"])}
                     continue
                 if source == "labonnealternance":
@@ -286,7 +287,15 @@ class RechercheOffresLive:
             offres: list[Offre] = []
             sources_ok: list[str] = []
             for source in fournisseurs_configures:
-                detail = self._fournisseur_detail(source, requete, contrat, ville, limite)
+                try:
+                    detail = self._fournisseur_detail(source, requete, contrat, ville, limite)
+                except Exception as exc:  # noqa: BLE001 - un fournisseur ne bloque pas l'autre
+                    detail = {
+                        "source": source,
+                        "offres": [],
+                        "statut": "erreur",
+                        "erreur": f"erreur inattendue ({type(exc).__name__})",
+                    }
                 details.append(
                     {
                         "source": source,
@@ -347,19 +356,27 @@ class RechercheOffresLive:
         cle = self._cle(source, requete, contrat, ville, limite)
         touche, valeur = self._lire_cache(cle)
         if touche:
-            if valeur is not None:
-                offres = list(valeur.get("offres") or [])
+            if valeur is None:
+                return {
+                    "source": source,
+                    "offres": [],
+                    "statut": "vide",
+                    "erreur": "aucune offre (cache récent)",
+                }
+            offres = list(valeur.get("offres") or [])
+            erreur = str(valeur.get("erreur") or "")
+            if offres:
                 return {
                     "source": source,
                     "offres": offres,
-                    "statut": "ok" if offres else "vide",
+                    "statut": "ok",
                     "erreur": "",
                 }
             return {
                 "source": source,
                 "offres": [],
-                "statut": "vide",
-                "erreur": "aucune offre (cache récent)",
+                "statut": "erreur" if erreur else "vide",
+                "erreur": erreur or "aucune offre (cache récent)",
             }
         if source == "labonnealternance":
             offres, erreur = self._chercher_lba_detail(requete, contrat, ville, limite)
@@ -369,7 +386,10 @@ class RechercheOffresLive:
         if offres:
             self._ecrire_cache(cle, {"source": source, "offres": list(offres)})
             return {"source": source, "offres": offres, "statut": "ok", "erreur": ""}
-        self._ecrire_cache(cle, None)
+        if erreur:
+            self._ecrire_cache(cle, {"source": source, "offres": [], "erreur": erreur})
+        else:
+            self._ecrire_cache(cle, None)
         return {
             "source": source,
             "offres": [],
@@ -446,7 +466,11 @@ class RechercheOffresLive:
             offre = self._mapper_lba(job)
             if offre is None:
                 continue
-            if not self._filtre_mots_cles(offre, (job.get("offer") or {}).get("rome_codes"), tokens):
+            offer_brute = job.get("offer")
+            rome_codes = (
+                offer_brute.get("rome_codes") if isinstance(offer_brute, dict) else None
+            )
+            if not self._filtre_mots_cles(offre, rome_codes, tokens):
                 continue
             if not _ville_correspond(offre.ville, ville, geolocalise_paris):
                 continue

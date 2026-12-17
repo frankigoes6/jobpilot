@@ -10,14 +10,17 @@ import httpx
 import pytest
 
 from src.agent.tools import (
+    OUTILS,
     ContexteAgent,
     consulter_offre,
+    outils_pour,
     rechercher_offres,
     rediger_lettre,
     scorer_matching,
 )
 from src.config import ROOT, settings
 from src.levels import streaming
+from src.llm.client import EvenementFlux, LLMResult
 from src.schemas import CVProfil, Offre, PassageDoc, ReponseRAG
 from src.sources import live as live_mod
 from src.sources.jooble import JoobleSource
@@ -884,3 +887,275 @@ def test_executer_tour_cable_mode_strict_offres_vides_et_base_codes(
     assert ctx.offres == {}
     assert ctx.base_codes_live == 268
     assert ctx.recherche_live is not None
+
+
+def test_detail_reponse_lba_malformee_n_empeche_pas_jooble(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    job = _job("lba-1", "Data Analyst Alternance", "Acme", "Paris")
+    job["offer"] = ["malformee"]
+    monkeypatch.setattr(
+        live_mod.httpx, "get", lambda *a, **k: FakeResponse({"jobs": [job]})
+    )
+    compteur = {"post": 0}
+    monkeypatch.setattr(
+        live_mod.httpx,
+        "post",
+        _faux_post_jooble(
+            compteur,
+            jobs=[
+                {
+                    "id": "j-1",
+                    "title": "Data Analyst Alternance",
+                    "company": "Beta",
+                    "location": "Paris",
+                    "type": "Alternance",
+                    "snippet": "python",
+                    "link": "https://example.test/offre",
+                }
+            ],
+        ),
+    )
+    live = RechercheOffresLive(settings=_settings_deux_fournisseurs())
+    monkeypatch.setattr(live, "_mapper_lba", lambda _job: _offre_live())
+    detail = live.rechercher_detail("data", contrat="alternance", ville="Paris", limite=8)
+    assert "jooble" in detail["sources"]
+    assert any(offre.source == "jooble" for offre in detail["offres"])
+
+
+def test_detail_exception_fournisseur_isolee_jooble_livre(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    compteur = {"post": 0}
+    monkeypatch.setattr(
+        live_mod.httpx,
+        "post",
+        _faux_post_jooble(
+            compteur,
+            jobs=[
+                {
+                    "id": "j-1",
+                    "title": "Data Analyst Alternance",
+                    "company": "Beta",
+                    "location": "Paris",
+                    "type": "Alternance",
+                    "snippet": "python",
+                    "link": "https://example.test/offre",
+                }
+            ],
+        ),
+    )
+    live = RechercheOffresLive(settings=_settings_deux_fournisseurs())
+
+    def boom(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(live, "_chercher_lba_detail", boom)
+    detail = live.rechercher_detail("data", contrat="alternance", ville="Paris", limite=8)
+    assert detail["sources"] == ["jooble"]
+    assert len(detail["offres"]) == 1
+    statuts = {d["source"]: d["statut"] for d in detail["fournisseurs"]}
+    assert statuts == {"labonnealternance": "erreur", "jooble": "ok"}
+    lba = next(d for d in detail["fournisseurs"] if d["source"] == "labonnealternance")
+    assert "RuntimeError" in lba["erreur"]
+
+
+@pytest.mark.parametrize(
+    ("fake_get", "attendu"),
+    [
+        (lambda *a, **k: FakeResponse({}, status_code=429), "429"),
+        (
+            lambda *a, **k: (_ for _ in ()).throw(httpx.TimeoutException("timeout")),
+            "timeout",
+        ),
+    ],
+)
+def test_cache_erreur_conserve_statut_et_message(
+    monkeypatch: pytest.MonkeyPatch, fake_get: Any, attendu: str
+) -> None:
+    appels = {"n": 0}
+
+    def compte(*args: Any, **kwargs: Any) -> Any:
+        appels["n"] += 1
+        return fake_get(*args, **kwargs)
+
+    monkeypatch.setattr(live_mod.httpx, "get", compte)
+    live = RechercheOffresLive(settings=_settings_lba())
+    premier = live.rechercher_detail("data", contrat="alternance", ville="Paris")
+    second = live.rechercher_detail("data", contrat="alternance", ville="Paris")
+    assert appels["n"] == 1
+    assert premier["fournisseurs"][0]["statut"] == "erreur"
+    assert second["fournisseurs"][0]["statut"] == "erreur"
+    assert attendu in premier["erreur"]
+    assert second["erreur"] == premier["erreur"]
+    assert "aucune offre" not in second["erreur"]
+
+
+def test_description_rechercher_offres_exacte_selon_mode() -> None:
+    def description(outils: list[dict[str, Any]]) -> str:
+        return next(
+            outil["function"]["description"]
+            for outil in outils
+            if outil["function"]["name"] == "rechercher_offres"
+        )
+
+    assert "snapshot" in description(OUTILS)
+    strict = description(outils_pour(False))
+    assert "snapshot" not in strict
+    assert "live" in strict.lower()
+    assert description(outils_pour(True)) == description(OUTILS)
+
+
+def _resultat_flux(
+    texte: str, tool_calls: list[dict[str, Any]] | None = None
+) -> LLMResult:
+    message: dict[str, Any] = {"role": "assistant", "content": texte}
+    if tool_calls:
+        message["tool_calls"] = tool_calls
+    raison = "tool_calls" if tool_calls else "stop"
+    return LLMResult(
+        text=texte.strip(),
+        raw={"choices": [{"message": message, "finish_reason": raison}]},
+        model="faux-modele",
+        tokens_in=10,
+        tokens_out=5,
+        finish_reason=raison,
+        tool_calls=tool_calls or [],
+    )
+
+
+class _FauxClientFlux:
+    def __init__(
+        self, appels_outils: list[dict[str, Any]], reponse_finale: str = "Terminé."
+    ) -> None:
+        self.appels_outils = appels_outils
+        self.reponse_finale = reponse_finale
+        self.appels: list[dict[str, Any]] = []
+
+    def chat_stream(self, messages: Any, **kwargs: Any):
+        index = len(self.appels)
+        self.appels.append({"messages": list(messages), "kwargs": kwargs})
+        if index < len(self.appels_outils):
+            appel = self.appels_outils[index]
+            yield EvenementFlux(
+                type="fin", resultat=_resultat_flux("", [appel] if appel else [])
+            )
+        else:
+            yield EvenementFlux(type="texte", texte=self.reponse_finale)
+            yield EvenementFlux(
+                type="fin", resultat=_resultat_flux(self.reponse_finale)
+            )
+
+
+def _appel_rechercher_offres(requete: str = "data") -> dict[str, Any]:
+    return {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+            "name": "rechercher_offres",
+            "arguments": json.dumps({"requete": requete}),
+        },
+    }
+
+
+def test_flux_strict_echec_recherche_live_evenement_outil_erreur(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cle = "cle-live-secrete-999"
+    settings_live = _settings_lba()
+    settings_live.la_bonne_alternance_api_key = cle
+    live = RechercheOffresLive(settings=settings_live)
+    monkeypatch.setattr(
+        live,
+        "_chercher_lba_detail",
+        lambda *a, **k: ([], f"panne fournisseur avec {cle}"),
+    )
+    ctx = _contexte({}, live, repli_snapshot=False)
+    client = _FauxClientFlux(
+        [_appel_rechercher_offres()], reponse_finale="Aucune offre disponible."
+    )
+    evenements = list(
+        streaming.repondre_en_flux(
+            2,
+            client,
+            "Trouve des offres data",
+            ctx=ctx,
+            inclure_suivi=False,
+            max_steps=3,
+        )
+    )
+    outils = [e for e in evenements if e["type"] == "outil"]
+    assert [e["statut"] for e in outils] == ["debut", "erreur"]
+    assert outils[-1]["nom"] == "rechercher_offres"
+    resume = outils[-1]["resume"]
+    assert "échec de la recherche live" in resume
+    assert "La bonne alternance" in resume
+    assert "***" in resume
+    assert cle not in json.dumps(outils, ensure_ascii=False)
+    assert cle not in json.dumps(client.appels[1]["messages"], ensure_ascii=False)
+
+
+def test_executer_tour_strict_declenche_reellement_rechercher_offres_live(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(settings, "la_bonne_alternance_api_key", "cle-factice")
+    monkeypatch.setattr(settings, "jooble_api_key", "")
+    monkeypatch.setattr(settings, "jobpilot_live_jobs", "1")
+    reinitialiser_recherche_live()
+    monkeypatch.setattr(
+        live_mod.httpx,
+        "get",
+        lambda *a, **k: FakeResponse(
+            {
+                "jobs": [
+                    _job("lba-live-1", "Data Analyst Alternance", "Acme", "Paris")
+                ]
+            }
+        ),
+    )
+    ressources = _FakeRessources()
+    ressources.passages = [
+        PassageDoc(
+            id="O268§1",
+            doc_id="O268",
+            doc_type="offre",
+            section="Description",
+            numero=1,
+            texte="Data",
+        )
+    ]
+    client = _FauxClientFlux(
+        [_appel_rechercher_offres()], reponse_finale="Voici l'offre O269."
+    )
+    ressources.client = client
+    mises_a_jour = list(
+        executer_tour(
+            etat=E.normaliser_etat(None),
+            question="Trouve des offres data",
+            niveau=2,
+            ressources=ressources,
+            racine_sortie=tmp_path,
+        )
+    )
+    evenements = [
+        m["evenement"]
+        for m in mises_a_jour
+        if not m["termine"] and "evenement" in m
+    ]
+    outils = [e for e in evenements if e["type"] == "outil"]
+    assert [e["statut"] for e in outils] == ["debut", "ok"]
+    assert outils[-1]["nom"] == "rechercher_offres"
+    assert "1 offre live" in outils[-1]["resume"]
+    assert "La bonne alternance" in outils[-1]["resume"]
+    assert "O269" in outils[-1]["resume"]
+    resultat_outil = json.loads(client.appels[1]["messages"][-1]["content"])
+    assert resultat_outil["offres"][0]["offre_id"] == "O269"
+    outils_exposes = client.appels[0]["kwargs"]["tools"]
+    description = next(
+        outil["function"]["description"]
+        for outil in outils_exposes
+        if outil["function"]["name"] == "rechercher_offres"
+    )
+    assert "snapshot" not in description
+    assert "live" in description.lower()
+    assert mises_a_jour[-1]["reponse_finale"].outils_appeles == ["rechercher_offres"]

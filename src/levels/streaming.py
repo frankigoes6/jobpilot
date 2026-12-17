@@ -14,6 +14,7 @@ from src.agent.tools import (
     OUTILS,
     OUTILS_IRREVERSIBLES,
     executer,
+    outils_pour,
     rediger_lettre,
     verifier_lettre,
 )
@@ -206,7 +207,11 @@ def _n2_en_flux(
     if ctx.client is None:
         ctx.client = client
     systeme = SYSTEME_AGENT if inclure_suivi else SYSTEME_AGENT_SANS_SUIVI
-    outils = OUTILS if inclure_suivi else OUTILS_SANS_SUIVI
+    outils = outils_pour(bool(getattr(ctx, "repli_snapshot", True)))
+    if not inclure_suivi:
+        outils = [
+            outil for outil in outils if outil["function"]["name"] not in OUTILS_SUIVI
+        ]
     messages: list[dict[str, Any]] = construire_messages(
         systeme, demande, historique, resume
     )

@@ -5,10 +5,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from src.agent.tools import (
-    OUTILS,
     OUTILS_IRREVERSIBLES,
     ContexteAgent,
     executer,
+    outils_pour,
 )
 from src.citations import extraire_citations
 from src.memoire import construire_messages
@@ -114,7 +114,7 @@ class AgentN2:
         for etape in range(self.max_steps):
             resultat = self.client.chat(
                 messages,
-                tools=OUTILS,
+                tools=outils_pour(bool(getattr(self.ctx, "repli_snapshot", True))),
                 tool_choice="auto",
                 max_tokens=self.max_tokens,
                 tags={"niveau": 2, "etape": etape},
