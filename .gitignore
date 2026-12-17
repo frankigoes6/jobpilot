@@ -22,3 +22,6 @@ data/snapshot/*.tmp
 # Frontend
 frontend/node_modules/
 frontend/dist/
+
+# Vidéo locale non versionnée
+demo.mp4
