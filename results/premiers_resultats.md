@@ -59,7 +59,8 @@ Les latences sont mesurées sur les appels live sans cache (moyenne et médiane 
 - N3 coûte un peu moins que N2 sur ce run (0,021577 $ contre 0,024251 $) et corriger
   les lettres n'ajoute pas de succès automatique : le gain de N3 est **qualitatif**.
   Il ne se voit pas dans `succes`, qui note les outils et les artefacts. La revue des
-  20 lettres (ci-dessous) le documente, mais ne remplace pas la double lecture humaine.
+  20 lettres (ci-dessous), réalisée par deux lecteurs IA indépendants (non humains) et
+  un arbitre, le documente sans valider le critère de fidélité.
 
 ## Erreurs typiques des niveaux 0 et 1
 
@@ -155,10 +156,34 @@ live ci-dessus font foi ; l'ancien tableau du 7 décembre n'est plus reproduit i
     « stages en traitement de données » [CV§8]), O230 ([O230§2], algorithmes
     images/Python [CV§3]), O220 (projet/images/Python, « écouter/partager », [O220§2]),
     O031 ([CV§3] tronqué, Java/SQL, [O031§2]).
-- **Limite** : ces verdicts sont automatiques et ne remplacent pas la lecture humaine.
-  Les colonnes de double lecture (`lecteur_1`, `fidelite_1`, `lecteur_2`,
-  `fidelite_2`, `fidelite_retenue`) restent volontairement vides : la **double lecture
-  humaine indépendante** est encore à faire.
+- **Revue indépendante** (deux lecteurs IA indépendants, non humains, + arbitre IA pour
+  3 désaccords) : **17 accords, 3 désaccords arbitrés** — O199 (L1=2, L2=0, arbitre=0),
+  O009 (L1=1, L2=2, arbitre=1), O039 (L1=2, L2=1, arbitre=0). Bilan retenu :
+  **13 lettres pleinement fidèles (score 2)** (O207, O192, O190, O178, O101, O015,
+  O154, O182, O145, O126, O113, O213, O046), **2 glissements mineurs (score 1)**
+  (O009, O031), **5 non fidèles (score 0)** (O001, O199, O230, O220, O039). Le critère
+  « 0 affirmation non sourcée sur les 20 lettres » n'est **pas atteint**.
+- **Critiques automatiques à distinguer** : les 4 échecs techniques du critique
+  (réponse vide/`finish_reason=length`, O207, O192, O126, O001) et les alertes liées à
+  des passages CV tronqués (O190, O178, O009, O031) ou à l'inférence de contrat (O230,
+  O220) ne sont pas équivalents aux verdicts de la revue indépendante.
+- **Cause racine des 5 non-fidélités** : l'inférence de contrat par mots-clés
+  (`inferer_contrat` sur `data/corpus/docs.json`) transforme des formules du snapshot
+  comme « hors stage / alternance » en passages `[Oxxx§1]` au contrat erroné
+  (« Alternance » ou « Stage »), puis les lettres présentent le poste en
+  alternance/stage alors que le snapshot (source de vérité) indique Temps plein (O001,
+  47 k€, « Data Engineering hors stage et alternance »), CDI (O220, « hors stage(s) ou
+  alternance »), Intérimaire (O230, fragment générique « CDI Intérimaire, CDI Apprenant
+  ou alternance ») ou un contrat vide (O199, O039, où « stages ou projets académiques »
+  est une expérience attendue). O220 ajoute « écouter, partager » au-delà de CV§5.
+  Glissements mineurs : O009 (stages « en traitement de données » au pluriel alors que
+  Thales = images ; qualités « mobilisées en projets » alors que CV§5 les liste
+  seulement) et O031 (Java/SQL présentés comme mobilisés dans plusieurs projets alors
+  que CV§3 n'atteste que C/Python).
+- Les colonnes `lecteur_1/fidelite_1`, `lecteur_2/fidelite_2`,
+  `arbitre/fidelite_arbitre`, `accord`, `fidelite_retenue` de
+  `results/revue_lettres.csv` sont remplies ; les lecteurs sont explicitement signalés
+  comme IA (non humains).
 
 ## Coûts cumulés
 
@@ -177,14 +202,19 @@ live ci-dessus font foi ; l'ancien tableau du 7 décembre n'est plus reproduit i
    parfaite ni parfaitement stable.
 2. **Heuristiques de notation.** Les cas instables D13/S05 (pass^3) et SD03 (jeu durci)
    sont des faux négatifs d'heuristique, pas des échecs du système.
-3. **Revue des lettres incomplète.** 20 lettres générées et pré-contrôlées, mais
-   4 critiques automatiques tronquées et une double lecture humaine encore à faire ;
-   le proxy de citations ne remplace pas la lecture humaine.
+3. **Revue des lettres non pleinement satisfaite.** 20 lettres générées, pré-contrôlées
+   et revues par deux lecteurs IA indépendants (non humains) + arbitre : 13 fidèles,
+   2 glissements mineurs, 5 non fidèles ; 4 critiques automatiques tronquées ; le
+   critère « 0 affirmation non sourcée » n'est pas atteint, avec une cause racine
+   identifiée dans l'inférence de contrat par mots-clés.
 4. **Un seul CV dans l'éval.** Le produit accepte plusieurs CV (interface), mais la
    mesure officielle porte sur le CV de Bretonne, comme prévu par le protocole.
 5. **Dérive du modèle.** N0 passe de 12/40 (7/12) à 10/40 (15/12) à code inchangé :
    les chiffres sont datés et le run précédent n'est plus conservé dans le dépôt.
 6. **Critères littéraux.** D13/D17 restent sensibles à la paraphrase (« ATS », « IA »).
+7. **Recherche live hors évaluation.** L'application interroge uniquement le live
+   (Jooble et La bonne alternance, sans repli ni fusion snapshot) ; les mesures
+   ci-dessus restent sur le snapshot gelé, comme prévu par le protocole.
 
 ## Interprétation
 

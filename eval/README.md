@@ -3,8 +3,8 @@
 ## Règle
 
 Le jeu de **40 cas** a été écrit et **gelé avant** l'implémentation du niveau 1
-(date cible : 5 décembre 2026). Il est maintenant en **version 4** : les
-corrections v2, v3 et v4 sont documentées dans le changelog ci-dessous et dans
+(date cible : 5 décembre 2026). Il est maintenant en **version 7** : les
+corrections v2 à v7 sont documentées dans le changelog ci-dessous et dans
 `scripts/generer_cases.py`. Le rapport doit citer ces corrections.
 
 ## Répartition imposée

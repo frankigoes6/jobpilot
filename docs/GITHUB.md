@@ -1,7 +1,7 @@
 # Publication et workflow GitHub
 
 **État au 17/12/2026** : le dépôt est **public** sur
-<https://github.com/frankigoes6/jobpilot> (branche `main`, 169 fichiers suivis).
+<https://github.com/frankigoes6/jobpilot> (branche `main`, 165 fichiers suivis).
 `origin` pointe sur `https://github.com/frankigoes6/jobpilot`, et `main` suit
 `origin/main`. Render déploie cette branche via `render.yaml`
 (voir [`RENDER.md`](RENDER.md)).
@@ -21,7 +21,7 @@ Avant chaque commit :
 uv run pytest -q
 uv run ruff check src eval scripts tests
 cd frontend
-npm test
+npm test -- --run
 npm run build
 cd ..
 git status
@@ -53,9 +53,9 @@ Il ne doit **pas** contenir :
 
 ## Aucun secret versionné
 
-- Ne jamais ajouter `.env`, une clé API ou un token dans un fichier suivi, un message de
-  commit, une capture ou un rapport ; le seul identifiant UI versionné est le couple de
-  démo jury documenté dans la section « Accès à la démo » du `README.md`.
+- Ne jamais ajouter `.env`, une clé API, un mot de passe ou un token dans un fichier suivi,
+  un message de commit, une capture ou un rapport ; aucun identifiant n'est versionné, les
+  identifiants de démo Render sont transmis séparément, hors dépôt.
 - Avant de committer, vérifier les fichiers modifiés :
 
 ```powershell
@@ -87,10 +87,10 @@ uv run uvicorn src.api.server:app --port 8000
 Ouvrir <http://127.0.0.1:8000>. Tests :
 
 ```bash
-uv run pytest -q                              # 155 tests backend
+uv run pytest -q                              # 174 tests backend
 uv run ruff check src eval scripts tests
 cd frontend
-npm test                                      # 8 fichiers, 50 tests
+npm test -- --run                             # 8 fichiers, 50 tests
 npm run build
 ```
 

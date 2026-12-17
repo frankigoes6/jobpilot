@@ -4,8 +4,7 @@
 
 - Application : <https://jobpilot-m0h0.onrender.com>
 - Health check : <https://jobpilot-m0h0.onrender.com/api/health>
-- Authentification : identifiants de démo documentés dans la section « Accès à la démo »
-  du [`README.md`](../README.md).
+- Authentification : identifiants de démo transmis séparément, hors dépôt.
 
 ## Architecture de déploiement
 
@@ -34,9 +33,9 @@ Le Blueprint [`render.yaml`](../render.yaml) décrit un Web Service Python nomm�
 | `JOBPILOT_SESSION_SECRET` | Signature HMAC du cookie de session | Généré par le Blueprint (`generateValue: true`). Si absent, dérivé du mot de passe UI. |
 | `JOBPILOT_COOKIE_SECURE` | Cookie `Secure` | `1` sur Render (HTTPS). |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Persistance partagée Turso | Optionnelles ; définies ensemble. |
-| `JOBPILOT_LIVE_JOBS` | Active ou désactive la recherche live | `1` sur Render ; `0` pour forcer le snapshot. |
-| `JOOBLE_API_KEY` | Recherche live Jooble | Optionnelle ; quota gratuit d'environ 100 requêtes par jour, cache mémoire 10 min et plafond quotidien côté code. |
-| `LA_BONNE_ALTERNANCE_API_KEY` | Recherche live La bonne alternance | Requise pour le live La bonne alternance ; API gratuite mais authentification Bearer obligatoire (60 appels/min). |
+| `JOBPILOT_LIVE_JOBS` | Active ou désactive la recherche live | `1` sur Render ; `0` la désactive (message explicite, aucun repli snapshot). |
+| `JOOBLE_API_KEY` | Recherche live Jooble | Optionnelle ; API gratuite, environ 100 requêtes/jour, sans carte bancaire ; cache positif 10 min, cache négatif 30 s, plafond quotidien côté code. |
+| `LA_BONNE_ALTERNANCE_API_KEY` | Recherche live La bonne alternance | Requise pour La bonne alternance ; API gratuite mais authentification Bearer obligatoire (quota 60 appels/min). |
 | `JOBPILOT_DB_PATH` | Chemin SQLite local | Non défini sur Render (`out/ui_state/jobpilot.db` par défaut). |
 
 Les variables `OPENCODE_API_KEY`, `JOBPILOT_UI_USER`, `JOBPILOT_UI_PASSWORD`,
@@ -51,11 +50,15 @@ Les variables `OPENCODE_API_KEY`, `JOBPILOT_UI_USER`, `JOBPILOT_UI_PASSWORD`,
   et le frontend affiche que l'espace n'est pas partagé durablement. Si Turso est
   configuré mais indisponible, l'API répond 503 et le frontend bascule en stockage
   navigateur.
-- **Sans clé live** (`JOOBLE_API_KEY` et `LA_BONNE_ALTERNANCE_API_KEY` absentes,
-  `JOBPILOT_LIVE_JOBS=0`, quota épuisé ou erreur réseau) : la recherche d'offres se
-  replie automatiquement sur le snapshot versionné
-  `data/snapshot/offers_2026-12-03.json` (268 offres). L'évaluation officielle reste
-  hors live dans tous les cas.
+- **Recherche live stricte** (`JOOBLE_API_KEY` ou `LA_BONNE_ALTERNANCE_API_KEY`
+  absente, `JOBPILOT_LIVE_JOBS=0`, quota épuisé ou erreur réseau) : la recherche
+  d'offres est **exclusivement live**, sans repli ni fusion avec le snapshot
+  `data/snapshot/offers_2026-12-03.json` (268 offres) ; un message explicite en
+  français est affiché. L'isolation par fournisseur permet à l'autre source de livrer
+  une recherche partielle live si l'un échoue ou renvoie une réponse malformée ; le
+  cache négatif de 30 s conserve le type d'erreur réel et les codes d'offres live sont
+  au-delà de O268 (base calculée depuis le corpus, O269+). L'évaluation officielle
+  reste hors live sur le snapshot dans tous les cas.
 - **Sans identifiants UI** : l'API locale est ouverte ; ce cas ne doit pas être utilisé
   sur l'instance publique Render (toujours définir les deux variables UI).
 
@@ -104,9 +107,10 @@ Créer un **Web Service** Python (plan Free) avec :
   persistant, pas de sauvegarde automatique de `out/`.
 - **Sécurité** : un seul mot de passe partagé, pas de limitation de tentatives de
   connexion côté application ; ne pas réutiliser ce mot de passe ailleurs.
-- **Quotas externes** : Jooble environ 100 requêtes par jour (plafond quotidien côté
-  code), La bonne alternance 60 appels par minute, quota du fournisseur LLM OpenCode Go ;
-  la recherche live est mise en cache 10 minutes en mémoire.
+- **Quotas externes** : Jooble environ 100 requêtes par jour (API gratuite sans carte
+  bancaire, plafond quotidien côté code), La bonne alternance 60 appels par minute
+  (authentification requise), quota du fournisseur LLM OpenCode Go ; la recherche live
+  est mise en cache positif 10 minutes et en cache négatif 30 secondes en mémoire.
 - **Build** : toute modification du frontend nécessite un nouveau build Render
   (`npm ci && npm run build`).
 

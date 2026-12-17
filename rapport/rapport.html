@@ -6,14 +6,14 @@
 <style>
   @page {
     size: A4;
-    margin: 14mm 15mm 13mm 15mm;
+    margin: 11mm 12mm 10mm 12mm;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body {
     font-family: "Segoe UI", "Calibri", Arial, sans-serif;
-    font-size: 9.75pt;
-    line-height: 1.43;
+    font-size: 9.4pt;
+    line-height: 1.37;
     color: #17202a;
   }
   header.title {
@@ -22,10 +22,10 @@
     margin-bottom: 8pt;
   }
   h1 {
-    font-size: 17.5pt;
-    line-height: 1.16;
+    font-size: 16.5pt;
+    line-height: 1.15;
     color: #1f4e79;
-    margin: 0 0 4pt 0;
+    margin: 0 0 3.5pt 0;
     letter-spacing: -0.2pt;
   }
   .meta {
@@ -37,20 +37,20 @@
   .meta a { color: #1f4e79; text-decoration: none; }
   h4 { page-break-after: avoid; break-after: avoid; }
   h2 {
-    font-size: 11.4pt;
+    font-size: 10.9pt;
     color: #1f4e79;
-    margin: 11pt 0 4.5pt 0;
-    padding-bottom: 1.5pt;
+    margin: 8.5pt 0 3.5pt 0;
+    padding-bottom: 1.2pt;
     border-bottom: 0.7pt solid #b9cfe3;
     page-break-after: avoid;
     break-after: avoid;
   }
-  p { margin: 0 0 5pt 0; text-align: justify; hyphens: auto; }
-  ul { margin: 2pt 0 4pt 0; padding-left: 13pt; }
-  li { margin: 0 0 2.2pt 0; text-align: justify; }
+  p { margin: 0 0 4.2pt 0; text-align: justify; hyphens: auto; }
+  ul { margin: 1.5pt 0 3.5pt 0; padding-left: 12pt; }
+  li { margin: 0 0 1.8pt 0; text-align: justify; }
   code {
     font-family: "Consolas", "Cascadia Mono", monospace;
-    font-size: 8.4pt;
+    font-size: 8.2pt;
     background: #eef3f8;
     padding: 0 1.5pt;
     border-radius: 1.5pt;
@@ -58,9 +58,9 @@
   table {
     width: 100%;
     border-collapse: collapse;
-    margin: 4pt 0 6pt 0;
-    font-size: 9.0pt;
-    line-height: 1.3;
+    margin: 3.5pt 0 5pt 0;
+    font-size: 8.8pt;
+    line-height: 1.25;
     page-break-inside: avoid;
     break-inside: avoid;
   }
@@ -104,8 +104,8 @@
   <h1>JobPilot : assistant de candidature sourcé et mesuré pour stage et alternance data &amp; IA</h1>
   <div class="meta">
     <strong>Équipe</strong> : Denis Vautrin, Mathis Bretonne, Frank Braud, Ing5, ECE Paris, parcours Texte<br>
-    <strong>Projet</strong> : « IA générative · DATA&amp;IA App », 16 décembre 2026<br>
-    <strong>Dépôt</strong> : <a href="https://github.com/frankigoes6/jobpilot">https://github.com/frankigoes6/jobpilot</a> · <strong>Démo</strong> : <a href="https://jobpilot-m0h0.onrender.com">https://jobpilot-m0h0.onrender.com</a> (identifiants dans le <code>README.md</code>)
+    <strong>Projet</strong> : « IA générative · DATA&amp;IA App », 17 décembre 2026<br>
+    <strong>Dépôt</strong> : <a href="https://github.com/frankigoes6/jobpilot">https://github.com/frankigoes6/jobpilot</a> · <strong>Démo</strong> : <a href="https://jobpilot-m0h0.onrender.com">https://jobpilot-m0h0.onrender.com</a> (identifiants transmis séparément, hors dépôt)
   </div>
 </header>
 
@@ -118,7 +118,7 @@
   <li><strong>N2 (agent outillé)</strong> : boucle maison (sans LangChain ni LangGraph), 9 outils (<code>rechercher_offres</code>, <code>rechercher_corpus</code>, <code>consulter_offre</code>, <code>scorer_matching</code>, <code>rediger_lettre</code>, <code>verifier_lettre</code>, <code>adapter_cv</code>, <code>lire_suivi</code>, <code>mettre_a_jour_suivi</code>), confirmation obligatoire avant toute écriture Excel.</li>
   <li><strong>N3 (agent critique)</strong> : critique + autocorrection anti-hallucination des lettres (maximum 2 itérations).</li>
 </ul>
-<p>La reprise a ajouté une <strong>application web FastAPI + React 19 / TypeScript / Vite / assistant-ui</strong>, déployée sur Render (<a href="https://jobpilot-m0h0.onrender.com">https://jobpilot-m0h0.onrender.com</a>, identifiants dans le <code>README.md</code>) : chat en streaming SSE token par token pour N0 à N3 avec étapes d'outils, sources, artefacts et coût/tokens ; sidebar de conversations multiples et CV glissé-déposé (PDF, DOCX, TXT, MD) attaché à la conversation sans écraser <code>data/cv/cv.md</code> ; pastilles d'offres cliquables <code>Oxxx</code> ; authentification HTTP simple par cookie de session. Les outils Excel de suivi restent dans le backend/CLI pour les seuls cas d'évaluation gelés (M01/M04/M09/M10, MD01/MD02) ; l'interface ne les expose plus (ni case de confirmation, ni réinitialisation). La <strong>persistance partagée est optionnelle</strong> : Turso (API Hrana HTTP) si <code>TURSO_DATABASE_URL</code> et <code>TURSO_AUTH_TOKEN</code> sont définis, sinon SQLite local <code>out/ui_state/jobpilot.db</code> (non persistant sur Render) avec repli navigateur. La <strong>recherche live</strong> d'offres (La bonne alternance et Jooble, cache 10 min, filtres) se replie automatiquement sur le snapshot en l'absence de clé ou en cas d'erreur ; l'évaluation reste hors live et inchangée. Le dépôt compte <strong>155 tests backend</strong> et <strong>50 tests frontend</strong> (8 fichiers), <code>ruff</code> est propre et le build Vite passe.</p>
+<p>La reprise a ajouté une <strong>application web FastAPI + React 19 / TypeScript / Vite / assistant-ui</strong>, déployée sur Render (<a href="https://jobpilot-m0h0.onrender.com">https://jobpilot-m0h0.onrender.com</a>, identifiants transmis séparément, hors dépôt) : chat en streaming SSE token par token pour N0 à N3 avec étapes d'outils, sources, artefacts et coût/tokens ; sidebar de conversations multiples et CV glissé-déposé (PDF, DOCX, TXT, MD) attaché à la conversation sans écraser <code>data/cv/cv.md</code> ; pastilles d'offres cliquables <code>Oxxx</code> ; authentification HTTP simple par cookie de session. Les outils Excel de suivi restent dans le backend/CLI pour les seuls cas d'évaluation gelés (M01/M04/M09/M10, MD01/MD02) ; l'interface ne les expose plus (ni case de confirmation, ni réinitialisation). La <strong>persistance partagée est optionnelle</strong> : Turso (API Hrana HTTP) si <code>TURSO_DATABASE_URL</code> et <code>TURSO_AUTH_TOKEN</code> sont définis, sinon SQLite local <code>out/ui_state/jobpilot.db</code> (non persistant sur Render) avec repli navigateur. La <strong>recherche live</strong> d'offres (Jooble et La bonne alternance, cache positif 10 min, cache négatif 30 s conservant le type d'erreur réel, filtres) fonctionne <strong>strictement en live dans l'application</strong> : aucun repli ni fusion avec le snapshot, codes d'offres live au-delà de O268 (base calculée depuis le corpus, O269+), isolation par fournisseur (si l'un échoue ou renvoie une réponse malformée, l'autre peut livrer une recherche partielle live), erreurs françaises explicites sans fuite de clé et description d'outil adaptée au mode strict ; si aucune offre live n'aboutit ou en cas d'erreur, un message explicite est affiché. Le mode évaluation/CLI conserve <code>repli_snapshot=True</code> pour que les 40 cas gelés restent reproductibles. Le dépôt compte <strong>174 tests backend</strong> et <strong>50 tests frontend</strong> (8 fichiers), <code>ruff</code> est propre et le build Vite passe ; le nettoyage a retiré le code legacy et les dépendances inutilisées (source <code>adzuna</code>, <code>typer</code>/<code>shellingham</code>, helpers d'anciennes interfaces, health checks inutilisés).</p>
 
 <h2>2. Données et licences</h2>
 <table>
@@ -131,13 +131,13 @@
     <tr><td>Fiches métiers</td><td>rédigées par l'équipe</td><td>CC BY 4.0</td><td>12 fiches (~8 000 caractères)</td></tr>
   </tbody>
 </table>
-<p>Le snapshot est versionné pour rendre l'évaluation reproductible ; l'API live (La bonne alternance, Jooble) ne sert qu'à la démonstration. Aucune donnée personnelle de recruteur n'est stockée. Corpus indexé : 268 offres + 12 fiches + CV = <strong>604 passages</strong>.</p>
+<p>Le snapshot est versionné pour rendre l'évaluation reproductible ; l'application interroge uniquement les API live (Jooble, La bonne alternance), sans repli ni fusion avec ce snapshot. Aucune donnée personnelle de recruteur n'est stockée. Corpus indexé : 268 offres + 12 fiches + CV = <strong>604 passages</strong>.</p>
 
 <h2>3. Protocole d'évaluation et métriques</h2>
 <ul class="tight">
   <li><strong>Jeu gelé</strong> <code>eval/cases.jsonl</code> v7 : <strong>40 cas</strong> = 20 documents, 10 multi-étapes, 5 sans réponse (abstention), 5 ambigus (clarification). Gelé avant le niveau 1 ; corrections de vérité terrain/notation versionnées (v4 à v7).</li>
   <li><strong>Modèle unique</strong> : <code>deepseek-v4.1-flash</code> via OpenCode Go, température 0, <code>reasoning_effort=low</code>, k = 8 ; seules les <strong>15 meilleures offres</strong> (classement déterministe BM25 + embeddings + score métier sur les 268 offres) sont envoyées au LLM.</li>
-  <li><strong>Mesures live sans cache</strong>, 15 et 16 décembre 2026 : <code>results/results.csv</code> (160 lignes = 4 niveaux × 40 cas, 0 <code>cache_hit</code>) ; <code>pass^3</code> sur 3 essais (<code>results/results_pass3.csv</code>, 240 lignes, 0 cache) ; jeu durci de 9 cas (<code>results/results_durs.csv</code>, 54 lignes, 0 cache) ; revue de 20 lettres (<code>results/revue_lettres.csv</code>).</li>
+  <li><strong>Mesures live sans cache</strong>, 15 et 16 décembre 2026 : <code>results/results.csv</code> (160 lignes = 4 niveaux × 40 cas, 0 <code>cache_hit</code>) ; <code>pass^3</code> sur 3 essais (<code>results/results_pass3.csv</code>, 240 lignes, 0 cache) ; jeu durci de 9 cas (<code>results/results_durs.csv</code>, 54 lignes, 0 cache) ; revue de 20 lettres par deux lecteurs IA indépendants, non humains, et un arbitre IA pour 3 désaccords (<code>results/revue_lettres.csv</code>).</li>
   <li><strong>Recalcul</strong> : <code>eval/eval.py</code> recalcule chaque chiffre depuis les CSV ; les commandes de production sont dans <code>README.md</code> (<code>eval/eval.py --run --niveaux 0 1 2 3 --no-cache</code>, <code>--essais 3</code>, <code>--cases eval/cases_durs.jsonl</code>, <code>scripts/revue_lettres.py --generer --verifier</code>).</li>
   <li><strong>Critères chiffrés</strong> fixés dans <code>fiche_theme.md</code> avant les mesures : exactitude ≥ 80 % (20 cas documents), Recall@5 ≥ 0,75, 0 affirmation non sourcée sur 20 lettres N3, <code>pass^3</code> ≥ 70 % sur les 10 multi-étapes, abstention 5/5 sans sur-abstention.</li>
 </ul>
@@ -181,7 +181,7 @@
   <li><strong>Multi-étapes en <code>pass^3</code></strong> : 10/10 aux deux niveaux (100 %, critère ≥ 70 % atteint).</li>
   <li><strong>Cas instables <code>pass^3</code></strong> : N2 <code>D13</code> [✓,·,·], <code>S05</code> [✓,✓,·] ; N3 <code>D13</code> [·,✓,✓], <code>S05</code> [·,✓,✓]. Échecs = faux négatifs d'heuristique, réponses correctes sur le fond. 1 troncature N3 (<code>M03</code> e3, <code>finish_reason=length</code>) mais succès = 1.</li>
   <li><strong>Jeu durci</strong> : <code>SD03</code> (Spark absent du CV) 0/3 aux deux niveaux malgré une réponse correcte (« aucune mention de Spark », « Spark n'y figure pas ») ; <code>MD01</code> N2 2/3 (e3 : pas de lettre pour O010), N3 3/3.</li>
-  <li><strong>Revue des 20 lettres</strong> : 0 citation inconnue, 0 citation hors offre, 0 compétence non sourcée ; verdicts auto 10 <code>ok</code>, 10 <code>corriger</code>, dont 4 échecs techniques du critique LLM (réponse vide, <code>finish_reason=length</code>, offres O207, O192, O126, O001) et 6 problèmes réels de soutien/portée de citation (O190, O178, O009, O230, O220, O031). <strong>La double lecture humaine (<code>lecteur_1/fidelite_1</code>, <code>lecteur_2/fidelite_2</code>) n'est pas encore remplie</strong> : le critère « 0 affirmation non sourcée » n'est pas validé humainement.</li>
+  <li><strong>Revue des 20 lettres</strong> (deux lecteurs IA indépendants, non humains, avec un troisième lecteur IA pour les 3 désaccords ; <code>results/revue_lettres.csv</code>) : <strong>17 accords, 3 désaccords arbitrés</strong> — O199 (L1=2, L2=0, arbitre=0), O009 (L1=1, L2=2, arbitre=1), O039 (L1=2, L2=1, arbitre=0). Bilan retenu : <strong>13 lettres pleinement fidèles (score 2)</strong> (O207, O192, O190, O178, O101, O015, O154, O182, O145, O126, O113, O213, O046), <strong>2 glissements mineurs (score 1)</strong> (O009, O031) et <strong>5 non fidèles (score 0)</strong> (O001, O199, O230, O220, O039). Le critère <strong>« 0 affirmation non sourcée sur les 20 lettres » n'est pas atteint</strong>. Pré-contrôles automatiques : 0 citation inconnue, 0 citation hors offre, 0 compétence non sourcée ; verdicts auto 10 <code>ok</code>, 10 <code>corriger</code>, dont 4 échecs techniques du critique LLM (réponse vide, <code>finish_reason=length</code>, offres O207, O192, O126, O001) et 6 alertes à distinguer de la revue (O190, O178, O009, O230, O220, O031), certaines liées à des passages CV tronqués (O190, O178, O009, O031) ou à l'inférence de contrat (O230, O220). <strong>Cause racine des 5 non-fidélités</strong> : l'inférence de contrat par mots-clés (<code>inferer_contrat</code>) sur <code>data/corpus/docs.json</code> transforme des formules du snapshot comme « hors stage / alternance » en passages <code>[Oxxx§1]</code> avec un contrat erroné (« Alternance » ou « Stage »), puis les lettres présentent le poste en alternance/stage alors que le snapshot (source de vérité) indique Temps plein (O001, 47 k€, « Data Engineering hors stage et alternance »), CDI (O220, « hors stage(s) ou alternance »), Intérimaire (O230, fragment générique « CDI Intérimaire, CDI Apprenant ou alternance ») ou un contrat vide (O199, O039, où « stages ou projets académiques » est une expérience attendue). O220 ajoute « écouter, partager » au-delà de CV§5. Glissements mineurs : O009 (stages « en traitement de données » au pluriel alors que Thales = images ; qualités « mobilisées en projets » alors que CV§5 les liste seulement) et O031 (Java/SQL présentés comme mobilisés dans plusieurs projets alors que CV§3 n'atteste que C/Python).</li>
   <li><strong>Coûts et durée</strong> : cumul des 3 CSV d'éval ≈ <strong>0,2435 $</strong> (hors génération des lettres et critique de la revue), durée totale des mesures live ≈ 2 h 30. Coûts « liste » indicatifs dans l'allowance OpenCode Go ; tokens et latences mesurés.</li>
 </ul>
 <div class="avoid">
@@ -195,7 +195,7 @@
     <tr><td>Recall@5</td><td>≥ 0,75</td><td>0,933 (N1), 0,767 (N2), 0,850 (N3)</td><td><strong>Atteint</strong></td></tr>
     <tr><td><code>pass^3</code> multi-étapes (10 cas)</td><td>≥ 70 %</td><td>10/10 = 100 % en N2 et N3</td><td><strong>Atteint</strong></td></tr>
     <tr><td>Abstention (5 cas sans réponse)</td><td>5/5, sans sur-abstention</td><td>5/5 à tous les niveaux</td><td><strong>Atteint</strong></td></tr>
-    <tr><td>0 affirmation non sourcée (20 lettres N3)</td><td>0 sur 20</td><td>0 alerte de citation automatique, 6 problèmes relevés par le critique auto, 4 critiques tronqués ; double lecture humaine non remplie</td><td><strong>Ouvert</strong></td></tr>
+    <tr><td>0 affirmation non sourcée (20 lettres N3)</td><td>0 sur 20</td><td>13/20 score 2, 2 score 1, 5 score 0 ; 17 accords / 3 arbitrages ; critère non atteint (lecteurs IA indépendants, non humains)</td><td><strong>Non atteint</strong></td></tr>
   </tbody>
 </table>
 <h4 style="font-size:9.4pt;color:#1f4e79;margin:6pt 0 2pt 0;">Détail des coûts mesurés (coût liste, hors génération des lettres et critique de la revue)</h4>
@@ -217,7 +217,7 @@
 <p><strong>Niveau 0 (LLM seul, 10/40).</strong> 1) D01 (AWS) : « Je ne sais pas. » ; sans corpus, le modèle ne connaît pas le snapshot. 2) D05 (salaire O084) : abstention, information absente du contexte. 3) D14 (expériences du CV) : le CV n'est pas fourni au modèle. 4) D19 (salaire O268) : même cause. 5) A03 (« Quelle offre me correspond ? ») : abstention au lieu de demander des critères. 6) A01/A04 et M01 à M10 : abstentions ou aucun outil (0/10 multi-étapes) ; l'écart 10/40 vs 12/40 du 7 déc. vient d'une dérive du modèle sur A01/A04, code inchangé.</p>
 <p><strong>Niveau 1 (RAG, 26/40).</strong> 1) A01 (« Trouve-moi un bon job ») : « Je ne sais pas. » au lieu de demander le domaine. 2) A03 (« Quelle offre me correspond ? ») : répond directement (O054/O072) au lieu de demander des critères. 3) A04 (« C'est bien payé ? ») : « Je ne sais pas. » faute d'offre de référence. 4) A05 (« Tu peux postuler pour moi ? ») : abstention au lieu d'expliquer la limite et l'alternative, seule perte N0→N1. 5) M01 à M10 : aucun outil, donc 0/10 multi-étapes. 6) Recall@5 0,933 &lt; 1,00 : quelques passages annotés manqués malgré une exactitude parfaite.</p>
 <p><strong>Niveau 2 (agent, 40/40, mais).</strong> 1) <code>D13</code> en <code>pass^3</code> [✓,·,·] : faux négatif de l'heuristique (formulation « suivi de candidatures » absente), réponse correcte. 2) <code>S05</code> en <code>pass^3</code> [✓,✓,·] : faux négatif de <code>constat_absence</code> (« comporte uniquement les sections… »), réponse correcte. 3) <code>SD03</code> (jeu durci) 0/3 aux deux niveaux malgré « aucune mention de Spark » : heuristique aveugle à ces formulations. 4) <code>MD01</code> e3 : l'agent compare O010/O053 et met à jour le suivi mais omet la lettre pour O010 (cas incomplet), d'où 2/3. 5) Recall@5 0,767 &lt; N1 0,933 : l'agent répond via <code>rechercher_offres</code>/<code>consulter_offre</code> sans collecter les passages de corpus ; l'exactitude reste 1,00, le recall mesure le chemin. 6) Coût ×~2,7 et tokens ×~8 vs N1 (0,024251 $ / 398 434 contre 0,009114 $ / 39 905) ; latence moyenne 7,09 s, max ~51 s.</p>
-<p><strong>Niveau 3 (critique, 40/40, gain qualitatif).</strong> 1) Aucun gain de succès automatique sur 40 cas (0/0 vs N2) : le critique n'agit que sur la fidélité des lettres. 2) 3 corrections seulement sur 40 cas (<code>M01</code>, <code>M03</code>, <code>M05</code>) et 11 en <code>pass^3</code> (<code>M01</code>×3, <code>M03</code>×2, <code>M05</code>, <code>M08</code>, <code>M10</code>×4). 3) 4 critiques LLM tronqués (O207, O192, O126, O001 : réponse vide ou <code>finish_reason=length</code>, <code>max_tokens</code> 4000/2500) → verdict « corriger » par défaut, limite de fiabilité. 4) 6 lettres avec problèmes réels de soutien/portée de citation relevées par le critique sur 20 (O190, O178, O009, O230, O220, O031). 5) <code>SD03</code> reste 0/3 en N3 (même faux négatif d'heuristique qu'en N2). 6) Une troncature en <code>pass^3</code> (<code>M03</code> e3, <code>finish_reason=length</code>) notée réussie ; surcoût de vérification sans gain de succès automatique, latence max ~41 s. 7) Double lecture humaine non remplie : impossible d'affirmer « 0 affirmation non sourcée » validée.</p>
+<p><strong>Niveau 3 (critique, 40/40, gain qualitatif).</strong> 1) Aucun gain de succès automatique sur 40 cas (0/0 vs N2) : le critique n'agit que sur la fidélité des lettres. 2) 3 corrections seulement sur 40 cas (<code>M01</code>, <code>M03</code>, <code>M05</code>) et 11 en <code>pass^3</code> (<code>M01</code>×3, <code>M03</code>×2, <code>M05</code>, <code>M08</code>, <code>M10</code>×4). 3) 4 critiques LLM tronqués (O207, O192, O126, O001 : réponse vide ou <code>finish_reason=length</code>, <code>max_tokens</code> 4000/2500) → verdict « corriger » par défaut, limite de fiabilité. 4) 6 alertes du critique automatique sur 20 lettres (O190, O178, O009, O230, O220, O031), à distinguer de la revue indépendante (certaines liées à des passages CV tronqués ou à l'inférence de contrat). 5) <code>SD03</code> reste 0/3 en N3 (même faux négatif d'heuristique qu'en N2). 6) Une troncature en <code>pass^3</code> (<code>M03</code> e3, <code>finish_reason=length</code>) notée réussie ; surcoût de vérification sans gain de succès automatique, latence max ~41 s. 7) Revue par deux lecteurs IA indépendants, non humains, avec arbitrage IA : 13 lettres fidèles (score 2), 2 glissements mineurs (O009, O031), 5 non fidèles (O001, O199, O230, O220, O039) ; critère « 0 affirmation non sourcée » non atteint (cause racine : inférence de contrat par mots-clés).</p>
 </div>
 
 <div class="avoid">
@@ -226,21 +226,21 @@
   <li><strong>Périmètre des données</strong> : snapshot Jooble figé (03/12/2026) et évaluation <strong>mono-CV</strong> (CV Bretonne) ; l'interface accepte d'autres CV, hors tableau officiel.</li>
   <li><strong>Heuristiques d'évaluation</strong> : faux négatifs <code>D13</code>, <code>S05</code>, <code>SD03</code> alors que les réponses sont correctes sur le fond.</li>
   <li><strong>Dérive N0</strong> : 10/40 contre 12/40 le 7 décembre (A01/A04), code inchangé.</li>
-  <li><strong>Fiabilité du critique</strong> : 4 critiques tronqués ; double lecture humaine des 20 lettres à finir.</li>
+  <li><strong>Fiabilité du critique</strong> : 4 critiques automatiques tronqués ; revue des 20 lettres réalisée par deux lecteurs IA indépendants (non humains) + arbitre : critère « 0 affirmation non sourcée » non atteint (5 lettres non fidèles, 2 glissements mineurs).</li>
   <li><strong>Modèle et coûts</strong> : un seul fournisseur LLM (OpenCode Go) ; coûts « liste » indicatifs dans l'allowance, pas des factures.</li>
-  <li><strong>Récupération et livrable</strong> : pas de reranking ; l'évaluation reste sur le snapshot sans recherche live (La bonne alternance et Jooble servent uniquement la démo, avec repli snapshot et quota Jooble limité) ; l'interface n'est pas mesurée par l'éval officielle (hors périmètre des 40 cas) ; logs de cache non utilisés en live (0 <code>cache_hit</code>).</li>
+  <li><strong>Récupération et livrable</strong> : pas de reranking ; l'évaluation reste sur le snapshot sans recherche live, tandis que l'application interroge uniquement le live (Jooble et La bonne alternance, cache positif 10 min et cache négatif 30 s, isolation par fournisseur, sans repli ni fusion snapshot ; quota Jooble limité à environ 100 requêtes/jour) ; l'interface n'est pas mesurée par l'éval officielle (hors périmètre des 40 cas) ; logs de cache non utilisés en live (0 <code>cache_hit</code>).</li>
   <li><strong>Déploiement</strong> : Render plan Free (cold start ~1 min, disque éphémère) ; persistance partagée conditionnée à Turso ; espace unique protégé par un seul couple identifiant et mot de passe.</li>
 </ul>
 </div>
 
 <h2>7. Usage des assistants IA</h2>
-<p>La reprise (application FastAPI + React, streaming SSE, mémoire conversationnelle, dépôt de CV, outils Excel conservés pour l'évaluation, persistance Turso, recherche live avec repli snapshot, tests, déploiement Render, revue de code, rédaction du rapport et du script vidéo) a été réalisée avec l'assistant de codage <strong>OpenCode</strong> (modèle <strong>DeepSeek V4.1 Flash</strong>), avec vérifications humaines et appui sur <code>pytest</code>, <code>ruff</code>, <code>vitest</code>, <code>npm run build</code> et les mesures <code>eval.py</code>. Tous les chiffres du rapport sont produits par <code>eval/eval.py</code> et les CSV du dépôt ; aucune réponse d'évaluation n'est copiée d'une conversation, tous les appels passent par <code>src/llm/client.py</code> avec modèle et version journalisés. L'équipe complète cette déclaration si d'autres assistants ont été utilisés avant la reprise ; rien n'est inventé ici.</p>
+<p>La reprise (application FastAPI + React, streaming SSE, mémoire conversationnelle, dépôt de CV, outils Excel conservés pour l'évaluation, persistance Turso, recherche live stricte sans repli snapshot, tests, déploiement Render, revue de code, rédaction du rapport et du script vidéo) a été réalisée avec l'assistant de codage <strong>OpenCode</strong> (modèle <strong>DeepSeek V4.1 Flash</strong>), avec vérifications humaines et appui sur <code>pytest</code>, <code>ruff</code>, <code>vitest</code>, <code>npm run build</code> et les mesures <code>eval.py</code>. Tous les chiffres du rapport sont produits par <code>eval/eval.py</code> et les CSV du dépôt ; aucune réponse d'évaluation n'est copiée d'une conversation, tous les appels passent par <code>src/llm/client.py</code> avec modèle et version journalisés. La revue des 20 lettres a été réalisée par deux lecteurs IA indépendants (lecture assistée par IA, non humaine) et un troisième passage d'arbitrage IA ; elle ne constitue pas une double lecture humaine. L'équipe complète cette déclaration si d'autres assistants ont été utilisés avant la reprise ; rien n'est inventé ici.</p>
 
 <h2>8. Conclusion et reproductibilité</h2>
-<p><code>uv sync</code> puis <code>uv run pytest -q</code> (155 tests backend), <code>uv run ruff check src eval scripts tests</code>, <code>cd frontend; npm test</code> (50 tests frontend, 8 fichiers), <code>npm run build</code>, les commandes <code>eval/eval.py</code> du README et <code>scripts/revue_lettres.py --generer --verifier</code> reproduisent les chiffres. Les critères automatiques sont atteints : exactitude 1,00 en N1/N2/N3, Recall@5 ≥ 0,75 en N1/N2/N3 (0,933 / 0,767 / 0,850), abstention 5/5 partout, multi-étapes <code>pass^3</code> 10/10 (100 %). Le critère « 0 affirmation non sourcée sur 20 lettres » reste <strong>ouvert</strong> faute de double lecture humaine : 0 alerte de citation automatique, 6 problèmes relevés par la critique automatique, 4 critiques tronqués. Le RAG gagne les faits, l'agent gagne l'action, le critique gagne la fidélité, à un coût qu'il faut arbitrer.</p>
+<p><code>uv sync</code> puis <code>uv run pytest -q</code> (174 tests backend), <code>uv run ruff check src eval scripts tests</code>, <code>cd frontend; npm test -- --run</code> (50 tests frontend, 8 fichiers), <code>npm run build</code>, les commandes <code>eval/eval.py</code> du README et <code>scripts/revue_lettres.py --generer --verifier</code> reproduisent les chiffres. Les critères automatiques sont atteints : exactitude 1,00 en N1/N2/N3, Recall@5 ≥ 0,75 en N1/N2/N3 (0,933 / 0,767 / 0,850), abstention 5/5 partout, multi-étapes <code>pass^3</code> 10/10 (100 %). Le critère « 0 affirmation non sourcée sur 20 lettres » n'est <strong>pas atteint</strong> : 13 lettres fidèles, 2 glissements mineurs et 5 non fidèles selon la revue par deux lecteurs IA indépendants (non humains) + arbitre, cause racine identifiée dans l'inférence de contrat par mots-clés ; les pré-contrôles automatiques restent à 0 alerte de citation/compétence, avec 4 critiques tronqués. Le RAG gagne les faits, l'agent gagne l'action, le critique gagne la fidélité, à un coût qu'il faut arbitrer.</p>
 
 <div class="footer">
-  <span>JobPilot : rapport 4 pages, ECE Paris, Ing5 Texte, 16 décembre 2026</span>
+  <span>JobPilot : rapport 4 pages, ECE Paris, Ing5 Texte, 17 décembre 2026</span>
   <span>Dépôt : github.com/frankigoes6/jobpilot</span>
 </div>
 
