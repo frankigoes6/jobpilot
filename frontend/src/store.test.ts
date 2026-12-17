@@ -13,6 +13,8 @@ import {
   messagesUi,
   metaVide,
   normaliserEtat,
+  normaliserTemplateCv,
+  normaliserTemplateLettre,
   preparerNouvelleConversation,
   retirerCv,
   selectionnerConversation,
@@ -354,6 +356,44 @@ describe("persistance localStorage", () => {
     const invalide = chargerPersistance(JSON.stringify({ etat, niveau: 7, theme: "bleu" }));
     expect(invalide.niveau).toBe(2);
     expect(invalide.theme).toBeNull();
+  });
+
+  it("normalise et persiste les templates de CV et de lettre", () => {
+    expect(normaliserTemplateCv("ats")).toBe("ats");
+    expect(normaliserTemplateCv("moderne")).toBe("moderne");
+    expect(normaliserTemplateCv("compact")).toBe("compact");
+    expect(normaliserTemplateCv("inconnu")).toBe("ats");
+    expect(normaliserTemplateCv(42)).toBe("ats");
+    expect(normaliserTemplateCv(undefined)).toBe("ats");
+    expect(normaliserTemplateLettre("classique")).toBe("classique");
+    expect(normaliserTemplateLettre("moderne")).toBe("moderne");
+    expect(normaliserTemplateLettre("compact")).toBe("compact");
+    expect(normaliserTemplateLettre("ats")).toBe("classique");
+    expect(normaliserTemplateLettre(null)).toBe("classique");
+
+    // Ancien localStorage sans les champs : defaults.
+    const absent = chargerPersistance(JSON.stringify({ etat: etatInitial() }));
+    expect(absent.templateCv).toBe("ats");
+    expect(absent.templateLettre).toBe("classique");
+
+    // JSON corrompu : defaults.
+    const corrompu = chargerPersistance("{corrompu");
+    expect(corrompu.templateCv).toBe("ats");
+    expect(corrompu.templateLettre).toBe("classique");
+
+    // Valeurs valides relues.
+    const valide = chargerPersistance(
+      JSON.stringify({ etat: etatInitial(), templateCv: "compact", templateLettre: "moderne" }),
+    );
+    expect(valide.templateCv).toBe("compact");
+    expect(valide.templateLettre).toBe("moderne");
+
+    // Valeurs invalides : defaults.
+    const invalide = chargerPersistance(
+      JSON.stringify({ etat: etatInitial(), templateCv: "x", templateLettre: 3 }),
+    );
+    expect(invalide.templateCv).toBe("ats");
+    expect(invalide.templateLettre).toBe("classique");
   });
 
   it("enregistre et supprime les meta par conversation", () => {

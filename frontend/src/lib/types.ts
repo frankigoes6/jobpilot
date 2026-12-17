@@ -42,6 +42,21 @@ export const NIVEAUX: { valeur: Niveau; libelle: string }[] = [
   { valeur: 3, libelle: "N3 : Agent + critique" },
 ];
 
+export type TemplateCv = "ats" | "moderne" | "compact";
+export type TemplateLettre = "classique" | "moderne" | "compact";
+
+export const TEMPLATES_CV: { valeur: TemplateCv; libelle: string }[] = [
+  { valeur: "ats", libelle: "ATS" },
+  { valeur: "moderne", libelle: "Moderne" },
+  { valeur: "compact", libelle: "Compact" },
+];
+
+export const TEMPLATES_LETTRE: { valeur: TemplateLettre; libelle: string }[] = [
+  { valeur: "classique", libelle: "Classique" },
+  { valeur: "moderne", libelle: "Moderne" },
+  { valeur: "compact", libelle: "Compact" },
+];
+
 export interface SourceItem {
   id: string;
   extrait: string;

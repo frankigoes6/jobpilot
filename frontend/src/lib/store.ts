@@ -15,6 +15,8 @@ import type {
   OffreSource,
   OutilStatut,
   Role,
+  TemplateCv,
+  TemplateLettre,
   Theme,
   UiMessage,
 } from "./types";
@@ -23,6 +25,8 @@ export const STORAGE_KEY = "jobpilot_chat_state_v1";
 export const TITRE_DEFAUT = "Nouvelle conversation";
 export const LONGUEUR_TITRE = 40;
 export const NIVEAU_DEFAUT: Niveau = 2;
+export const TEMPLATE_CV_DEFAUT: TemplateCv = "ats";
+export const TEMPLATE_LETTRE_DEFAUT: TemplateLettre = "classique";
 export const TAILLE_CV_MAX = 5 * 1024 * 1024;
 export const EXTENSIONS_CV = [".pdf", ".docx", ".txt", ".md", ".markdown"];
 
@@ -422,6 +426,18 @@ export function normaliserNiveau(valeur: unknown): Niveau {
   return valeur === 0 || valeur === 1 || valeur === 2 || valeur === 3 ? valeur : NIVEAU_DEFAUT;
 }
 
+export function normaliserTemplateCv(valeur: unknown): TemplateCv {
+  return valeur === "ats" || valeur === "moderne" || valeur === "compact"
+    ? valeur
+    : TEMPLATE_CV_DEFAUT;
+}
+
+export function normaliserTemplateLettre(valeur: unknown): TemplateLettre {
+  return valeur === "classique" || valeur === "moderne" || valeur === "compact"
+    ? valeur
+    : TEMPLATE_LETTRE_DEFAUT;
+}
+
 export function lireFin(data: unknown): FinData | null {
   if (!estObjet(data)) return null;
   const meta = normaliserMeta(data.meta);
@@ -475,6 +491,8 @@ export interface Persistance {
   metas: Metas;
   niveau: Niveau;
   theme: Theme | null;
+  templateCv: TemplateCv;
+  templateLettre: TemplateLettre;
 }
 
 export function lireLocalStorage(): string | null {
@@ -492,6 +510,8 @@ export function chargerPersistance(raw: string | null = lireLocalStorage()): Per
     metas: {},
     niveau: NIVEAU_DEFAUT,
     theme: null,
+    templateCv: TEMPLATE_CV_DEFAUT,
+    templateLettre: TEMPLATE_LETTRE_DEFAUT,
   });
   if (!raw) return defaut();
   let valeur: unknown;
@@ -506,6 +526,8 @@ export function chargerPersistance(raw: string | null = lireLocalStorage()): Per
     metas: normaliserMetas(valeur.metas),
     niveau: normaliserNiveau(valeur.niveau),
     theme: valeur.theme === "light" || valeur.theme === "dark" ? valeur.theme : null,
+    templateCv: normaliserTemplateCv(valeur.templateCv),
+    templateLettre: normaliserTemplateLettre(valeur.templateLettre),
   };
 }
 

@@ -1,5 +1,13 @@
 import { SSEParser, parseEvenement, type SSEEvent } from "./sse";
-import type { Conversation, ConversationServeur, Etat, MetasConv, Niveau } from "./types";
+import type {
+  Conversation,
+  ConversationServeur,
+  Etat,
+  MetasConv,
+  Niveau,
+  TemplateCv,
+  TemplateLettre,
+} from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -133,6 +141,8 @@ export interface ChatRequest {
   etat: Etat;
   question: string;
   niveau: Niveau;
+  template_cv: TemplateCv;
+  template_lettre: TemplateLettre;
 }
 
 export async function streamChat(

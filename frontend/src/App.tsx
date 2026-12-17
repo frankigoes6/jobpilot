@@ -44,6 +44,8 @@ import type {
   MetaStockee,
   Metas,
   Niveau,
+  TemplateCv,
+  TemplateLettre,
   Theme,
 } from "./lib/types";
 import { Chat } from "./components/Chat";
@@ -65,6 +67,8 @@ export default function App() {
   const [etat, setEtat] = useState<Etat>(initial.etat);
   const [metas, setMetas] = useState<Metas>(initial.metas);
   const [niveau, setNiveau] = useState<Niveau>(initial.niveau);
+  const [templateCv, setTemplateCv] = useState<TemplateCv>(initial.templateCv);
+  const [templateLettre, setTemplateLettre] = useState<TemplateLettre>(initial.templateLettre);
   const [theme, setTheme] = useState<Theme | null>(initial.theme);
   const [live, setLiveState] = useState<Live | null>(null);
   const [auth, setAuth] = useState<Auth>({ phase: "chargement" });
@@ -89,13 +93,17 @@ export default function App() {
   const liveRef = useRef<Live | null>(null);
   const niveauRef = useRef(niveau);
   niveauRef.current = niveau;
+  const templateCvRef = useRef(templateCv);
+  templateCvRef.current = templateCv;
+  const templateLettreRef = useRef(templateLettre);
+  templateLettreRef.current = templateLettre;
   const abortRef = useRef<AbortController | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
-  // Persistance de l'état, des métadonnées, du niveau et du thème.
+  // Persistance de l'état, des métadonnées, du niveau, des templates et du thème.
   useEffect(() => {
-    sauvegarderPersistance({ etat, metas, niveau, theme });
-  }, [etat, metas, niveau, theme]);
+    sauvegarderPersistance({ etat, metas, niveau, theme, templateCv, templateLettre });
+  }, [etat, metas, niveau, theme, templateCv, templateLettre]);
 
   // Thème clair / sombre (suit prefers-color-scheme tant que l'utilisateur n'a pas choisi).
   useEffect(() => {
@@ -462,6 +470,8 @@ export default function App() {
               etat: etatEnvoye,
               question: texte,
               niveau: niveauDemande,
+              template_cv: templateCvRef.current,
+              template_lettre: templateLettreRef.current,
             },
             (ev) => {
               if (ev.event === "token") {
@@ -711,6 +721,10 @@ export default function App() {
           enCours={enCours}
           niveau={niveau}
           onNiveau={setNiveau}
+          templateCv={templateCv}
+          onTemplateCv={setTemplateCv}
+          templateLettre={templateLettre}
+          onTemplateLettre={setTemplateLettre}
           onEnvoyer={envoyer}
           onArreter={arreter}
           composerRef={composerRef}

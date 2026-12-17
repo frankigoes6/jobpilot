@@ -13,11 +13,15 @@ import { cn } from "../lib/cn";
 import { messagesUi } from "../lib/store";
 import {
   NIVEAUX,
+  TEMPLATES_CV,
+  TEMPLATES_LETTRE,
   type Etat,
   type Live,
   type MessageCustom,
   type Metas,
   type Niveau,
+  type TemplateCv,
+  type TemplateLettre,
   type UiMessage,
 } from "../lib/types";
 import { Icon } from "./icons";
@@ -33,6 +37,10 @@ interface ChatProps {
   enCours: boolean;
   niveau: Niveau;
   onNiveau: (niveau: Niveau) => void;
+  templateCv: TemplateCv;
+  onTemplateCv: (template: TemplateCv) => void;
+  templateLettre: TemplateLettre;
+  onTemplateLettre: (template: TemplateLettre) => void;
   onEnvoyer: (question: string) => void;
   onArreter: () => void;
   composerRef: RefObject<HTMLTextAreaElement | null>;
@@ -123,6 +131,10 @@ export function Chat({
   enCours,
   niveau,
   onNiveau,
+  templateCv,
+  onTemplateCv,
+  templateLettre,
+  onTemplateLettre,
   onEnvoyer,
   onArreter,
   composerRef,
@@ -311,6 +323,38 @@ export function Chat({
                   {NIVEAUX.find((n) => n.valeur === niveau)?.libelle ?? ""}
                 </span>
               </div>
+
+              <label className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <span className="font-bold uppercase tracking-wide">CV :</span>
+                <select
+                  aria-label="Template de CV"
+                  value={templateCv}
+                  onChange={(e) => onTemplateCv(e.target.value as TemplateCv)}
+                  className="rounded-[4px] border-2 border-line bg-background px-1.5 py-0.5 font-mono text-[11px] font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                >
+                  {TEMPLATES_CV.map((t) => (
+                    <option key={t.valeur} value={t.valeur}>
+                      {t.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <span className="font-bold uppercase tracking-wide">Lettre :</span>
+                <select
+                  aria-label="Template de lettre"
+                  value={templateLettre}
+                  onChange={(e) => onTemplateLettre(e.target.value as TemplateLettre)}
+                  className="rounded-[4px] border-2 border-line bg-background px-1.5 py-0.5 font-mono text-[11px] font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                >
+                  {TEMPLATES_LETTRE.map((t) => (
+                    <option key={t.valeur} value={t.valeur}>
+                      {t.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
               <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
                 <Icon nom="file" className="h-3.5 w-3.5 shrink-0" />
