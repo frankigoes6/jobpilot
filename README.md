@@ -24,6 +24,11 @@ Dépôt : <https://github.com/frankigoes6/jobpilot> (branche `main`).
 - Les outils Excel de suivi restent réservés au backend/CLI et à l'évaluation (cas gelés M01/M04/M09/M10, MD01/MD02) ; l'interface ne les expose plus.
 - **Nettoyage** : code mort et dépendances inutilisées retirés (source `adzuna`, `typer`/`shellingham`, helpers d'anciennes interfaces et health checks inutilisés).
 
+## Sources live
+
+- **API Jooble** : portail France <https://fr.jooble.org/api/about>, documentation REST <https://help.jooble.org/fr/support/solutions/articles/60001448238-documentation-de-la-jooble-rest-api>.
+- **API La bonne alternance** : site public <https://labonnealternance.apprentissage.beta.gouv.fr/>, espace développeurs <https://api.apprentissage.beta.gouv.fr/fr/explorer>, documentation technique <https://api.apprentissage.beta.gouv.fr/fr/documentation-technique>.
+
 ## Lancement local minimal
 
 ```bash
