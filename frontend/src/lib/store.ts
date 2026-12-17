@@ -1,5 +1,6 @@
 import type {
   ChatMessage,
+  Conversation,
   ConversationCv,
   Etat,
   Etape,
@@ -144,6 +145,23 @@ export function normaliserEtat(valeur: unknown): Etat {
 }
 
 export function creerConversation(etat: Etat): Etat {
+  return etatAvecConversationVide(etat);
+}
+
+export function estConversationVide(conv: Conversation): boolean {
+  return (
+    conv.messages.length === 0 &&
+    conv.memoire.length === 0 &&
+    !conv.resume.trim() &&
+    conv.cv === null
+  );
+}
+
+export function preparerNouvelleConversation(etat: Etat): Etat {
+  const active = etat.conversations[etat.active_id];
+  if (active && estConversationVide(active)) return etat;
+  const vide = Object.values(etat.conversations).find(estConversationVide);
+  if (vide) return selectionnerConversation(etat, vide.id);
   return etatAvecConversationVide(etat);
 }
 

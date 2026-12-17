@@ -74,6 +74,10 @@ function canonEtat(etat: Etat, metas: Metas): string {
   });
 }
 
+export interface OptionsDepuisServeur {
+  conserverActiveVide?: boolean;
+}
+
 /**
  * Construit l'état local à partir des conversations du serveur partagé.
  * Renvoie null si aucun record exploitable.
@@ -82,6 +86,7 @@ export function depuisServeur(
   local: Etat,
   metasLocal: Metas,
   records: ConversationServeur[],
+  options: OptionsDepuisServeur = {},
 ): EtatServeur | null {
   if (!Array.isArray(records) || records.length === 0) return null;
   const conversations: Record<string, Conversation> = {};
@@ -113,6 +118,17 @@ export function depuisServeur(
   }
   const ids = Object.keys(conversations);
   if (ids.length === 0) return null;
+  if (options.conserverActiveVide === true) {
+    const activeLocal = local.active_id ? local.conversations[local.active_id] : undefined;
+    if (activeLocal && !(local.active_id in conversations) && !estConversationUtile(activeLocal)) {
+      conversations[local.active_id] = activeLocal;
+      const metasActive = metasLocal[local.active_id];
+      if (metasActive && Object.keys(metasActive).length > 0) {
+        metas[local.active_id] = metasActive;
+      }
+      ids.push(local.active_id);
+    }
+  }
   const activeId = local.active_id && local.active_id in conversations ? local.active_id : ids[0];
   const etat: Etat = {
     conversations,

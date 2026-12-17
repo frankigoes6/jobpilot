@@ -6,12 +6,14 @@ import {
   chargerPersistance,
   creerConversation,
   enregistrerMeta,
+  estConversationVide,
   etatInitial,
   fusionnerConversation,
   lireFin,
   messagesUi,
   metaVide,
   normaliserEtat,
+  preparerNouvelleConversation,
   retirerCv,
   selectionnerConversation,
   supprimerConversation,
@@ -107,6 +109,44 @@ describe("état de chat", () => {
     expect(nettoye.conversations.c_1.messages).toEqual([{ role: "user", content: "salut" }]);
     expect(nettoye.conversations.c_1.cv).toBeNull();
     expect(nettoye.conversations.c_1.resume).toBe("");
+  });
+
+  it("prépare une nouvelle conversation sans créer de vides en double", () => {
+    const initial = etatInitial();
+    expect(preparerNouvelleConversation(initial)).toBe(initial);
+
+    let etat = ajouterMessage(initial, initial.active_id, "user", "question");
+    const convUtile = etat.active_id;
+    etat = preparerNouvelleConversation(etat);
+    const convVide = etat.active_id;
+    expect(Object.keys(etat.conversations)).toHaveLength(2);
+    expect(convVide).not.toBe(convUtile);
+    expect(estConversationVide(etat.conversations[convVide])).toBe(true);
+
+    const spam = preparerNouvelleConversation(preparerNouvelleConversation(etat));
+    expect(spam).toBe(etat);
+    expect(Object.keys(spam.conversations)).toHaveLength(2);
+    expect(spam.active_id).toBe(convVide);
+
+    const depuisUtile = selectionnerConversation(spam, convUtile);
+    const reutilisee = preparerNouvelleConversation(depuisUtile);
+    expect(Object.keys(reutilisee.conversations)).toHaveLength(2);
+    expect(reutilisee.active_id).toBe(convVide);
+  });
+
+  it("ne considère pas vide une conversation avec CV, mémoire ou résumé", () => {
+    let etat = etatInitial();
+    const conv = etat.active_id;
+    const base = etat.conversations[conv];
+    expect(estConversationVide(base)).toBe(true);
+    expect(estConversationVide({ ...base, cv: { nom: "cv.pdf", markdown: "# CV" } })).toBe(false);
+    expect(estConversationVide({ ...base, memoire: [{ role: "user", content: "x" }] })).toBe(false);
+    expect(estConversationVide({ ...base, resume: "résumé" })).toBe(false);
+
+    etat = attacherCv(etat, conv, { nom: "cv.pdf", markdown: "# CV" });
+    const suivant = preparerNouvelleConversation(etat);
+    expect(Object.keys(suivant.conversations)).toHaveLength(2);
+    expect(suivant.active_id).not.toBe(conv);
   });
 
   it("fusionne la conversation serveur sans perdre une conversation créée pendant le stream", () => {

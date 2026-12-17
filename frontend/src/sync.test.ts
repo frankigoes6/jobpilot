@@ -98,6 +98,82 @@ describe("depuisServeur", () => {
     expect(res!.etat.active_id).toBe("c_a");
   });
 
+  it("remplace sans option une conversation active vide absente du serveur", () => {
+    let local = etatInitial();
+    const convA = local.active_id;
+    local = ajouterMessage(local, convA, "user", "question");
+    local = creerConversation(local);
+    const convB = local.active_id;
+
+    const res = depuisServeur(local, {}, [record(convA, convAvecMessage(convA, "question"))]);
+    expect(res).not.toBeNull();
+    expect(Object.keys(res!.etat.conversations)).toEqual([convA]);
+    expect(res!.etat.active_id).toBe(convA);
+    expect(convB in res!.etat.conversations).toBe(false);
+  });
+
+  it("conserve l'active vide avec l'option et fusionne les mises à jour serveur", () => {
+    let local = etatInitial();
+    const convA = local.active_id;
+    local = ajouterMessage(local, convA, "user", "question");
+    local = creerConversation(local);
+    const convB = local.active_id;
+    const metasLocal = enregistrerMeta({}, convB, 0, { ...metaVide(), tokens_in: 7 });
+
+    const res = depuisServeur(
+      local,
+      metasLocal,
+      [
+        record(convA, convAvecMessage(convA, "question modifiée")),
+        record("c_autre", convAvecMessage("c_autre")),
+      ],
+      { conserverActiveVide: true },
+    );
+    expect(res).not.toBeNull();
+    expect(Object.keys(res!.etat.conversations).sort()).toEqual([convA, convB, "c_autre"].sort());
+    expect(res!.etat.active_id).toBe(convB);
+    expect(res!.etat.conversations[convB]).toEqual(local.conversations[convB]);
+    expect(res!.etat.conversations[convA].messages[0].content).toBe("question modifiée");
+    expect(res!.metas[convB]).toEqual(metasLocal[convB]);
+    expect(res!.derniers[convB]).toBeUndefined();
+    expect(res!.change).toBe(true);
+  });
+
+  it("conserve l'active vide sans marquer de changement si le serveur est identique", () => {
+    let local = etatInitial();
+    const convA = local.active_id;
+    local = ajouterMessage(local, convA, "user", "question");
+    local = creerConversation(local);
+    const convB = local.active_id;
+
+    const res = depuisServeur(
+      local,
+      {},
+      [record(convA, local.conversations[convA])],
+      { conserverActiveVide: true },
+    );
+    expect(res).not.toBeNull();
+    expect(res!.etat.active_id).toBe(convB);
+    expect(res!.etat.conversations[convB]).toBeDefined();
+    expect(res!.change).toBe(false);
+  });
+
+  it("ne conserve pas une active utile absente du serveur", () => {
+    let local = etatInitial();
+    const convA = local.active_id;
+    local = ajouterMessage(local, convA, "user", "question");
+
+    const res = depuisServeur(
+      local,
+      {},
+      [record("c_serveur", convAvecMessage("c_serveur"))],
+      { conserverActiveVide: true },
+    );
+    expect(res).not.toBeNull();
+    expect(Object.keys(res!.etat.conversations)).toEqual(["c_serveur"]);
+    expect(res!.etat.active_id).toBe("c_serveur");
+  });
+
   it("renvoie null pour une liste vide ou invalide", () => {
     const local = etatInitial();
     expect(depuisServeur(local, {}, [])).toBeNull();

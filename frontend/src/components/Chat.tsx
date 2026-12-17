@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   AssistantRuntimeProvider,
   ComposerPrimitive,
@@ -117,6 +117,47 @@ export function Chat({
   const conversation = etat.conversations[etat.active_id];
   const liveActif = live && live.convId === etat.active_id ? live : null;
   const uiMessages = useMemo(() => messagesUi(etat, metas, live), [etat, metas, live]);
+  const convId = etat.active_id;
+  const aDuContenu = uiMessages.length > 0;
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const [defilement, setDefilement] = useState({ convId, defilable: false });
+
+  // Mesure la présence d'un débordement réel pour ne montrer la flèche que si
+  // le viewport est scrollable et contient des messages.
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) {
+      setDefilement((prev) =>
+        prev.convId === convId && !prev.defilable ? prev : { convId, defilable: false },
+      );
+      return undefined;
+    }
+    const mesurer = () => {
+      const actif = aDuContenu && el.scrollHeight > el.clientHeight;
+      setDefilement((prev) =>
+        prev.convId === convId && prev.defilable === actif ? prev : { convId, defilable: actif },
+      );
+    };
+    mesurer();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(mesurer);
+      ro.observe(el);
+      const contenu = el.firstElementChild;
+      if (contenu) ro.observe(contenu);
+    }
+    let mo: MutationObserver | null = null;
+    if (typeof MutationObserver !== "undefined") {
+      mo = new MutationObserver(mesurer);
+      mo.observe(el, { childList: true, subtree: true, characterData: true });
+    }
+    window.addEventListener("resize", mesurer);
+    return () => {
+      ro?.disconnect();
+      mo?.disconnect();
+      window.removeEventListener("resize", mesurer);
+    };
+  }, [convId, aDuContenu]);
 
   const convertMessage = useCallback((m: UiMessage): ThreadMessageLike => {
     const custom: MessageCustom = {
@@ -171,7 +212,7 @@ export function Chat({
     <AssistantRuntimeProvider runtime={runtime}>
       <ThreadPrimitive.Root className="flex h-full min-h-0 flex-1 flex-col bg-background">
         <div className="relative flex min-h-0 flex-1 flex-col">
-          <ThreadPrimitive.Viewport className="min-h-0 flex-1 overflow-y-auto">
+          <ThreadPrimitive.Viewport ref={viewportRef} className="min-h-0 flex-1 overflow-y-auto">
             <div className="mx-auto w-full max-w-3xl px-4 py-6 md:px-6">
               <ThreadPrimitive.Empty>
                 <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
@@ -192,12 +233,15 @@ export function Chat({
               <ThreadPrimitive.Messages components={COMPOSANTS_THREAD} />
             </div>
           </ThreadPrimitive.Viewport>
-          <ThreadPrimitive.ScrollToBottom
-            aria-label="Descendre en bas"
-            className="absolute bottom-4 left-1/2 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-md transition-colors hover:text-foreground"
-          >
-            <Icon nom="chevron" className="h-4 w-4" />
-          </ThreadPrimitive.ScrollToBottom>
+          {aDuContenu && defilement.convId === convId && defilement.defilable ? (
+            <ThreadPrimitive.ScrollToBottom
+              behavior="smooth"
+              aria-label="Descendre en bas"
+              className="absolute bottom-4 left-1/2 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-md transition-colors hover:text-foreground"
+            >
+              <Icon nom="chevron" className="h-4 w-4" />
+            </ThreadPrimitive.ScrollToBottom>
+          ) : null}
         </div>
 
         <div className="border-t border-border bg-background px-4 pb-3 pt-3 md:px-6">

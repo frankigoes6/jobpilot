@@ -14,9 +14,9 @@ import {
   appliquerEtape,
   attacherCv as attacherCvEtat,
   chargerPersistance,
-  creerConversation,
   enregistrerMeta,
   fusionnerConversation,
+  preparerNouvelleConversation,
   lireFin,
   lireMessageErreur,
   lireOutil,
@@ -327,7 +327,9 @@ export default function App() {
         const metasLocal = metasRef.current;
         const diffLocal = calculerDiffSync(etatLocal, metasLocal, s.derniers);
         if (diffLocal.puts.length > 0 || diffLocal.suppressions.length > 0) return;
-        const fusion = depuisServeur(etatLocal, metasLocal, records);
+        const fusion = depuisServeur(etatLocal, metasLocal, records, {
+          conserverActiveVide: true,
+        });
         if (!fusion || !fusion.change) return;
         etatRef.current = fusion.etat;
         metasRef.current = fusion.metas;
@@ -531,7 +533,7 @@ export default function App() {
   }, []);
 
   const nouvelleConversation = useCallback(() => {
-    majEtat((e) => creerConversation(e));
+    majEtat((e) => preparerNouvelleConversation(e));
     setMenuOuvert(false);
     setFocusSignal((n) => n + 1);
   }, [majEtat]);
