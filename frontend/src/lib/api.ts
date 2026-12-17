@@ -15,7 +15,6 @@ export class ApiError extends Error {
 
 export const MESSAGE_RESEAU =
   "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.";
-export const MESSAGE_SESSION = "Votre session a expiré. Veuillez vous reconnecter.";
 
 function estAbandon(e: unknown): boolean {
   return (

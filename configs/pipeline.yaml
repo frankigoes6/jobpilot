@@ -1,25 +1,6 @@
 # Paramètres du pipeline.
 # Règle du protocole : un seul changement à la fois entre deux niveaux.
 
-llm:
-  model: deepseek-v4.1-flash
-  embed_model: qwen3-embedding-8b
-  temperature: 0.0
-  max_tokens_answer: 1200
-  max_tokens_letter: 5000
-  max_tokens_critic: 4000
-  # Anti-gaspi : seules les N meilleures offres passent au LLM.
-  top_k_llm: 15
-
-retrieval:
-  chunk_max_chars: 900
-  chunk_overlap_chars: 150
-  bm25_k1: 1.5
-  bm25_b: 0.75
-  rrf_k: 60
-  top_k: 8
-  recall_ks: [5, 10]
-
 matching:
   poids_titre: 0.25
   poids_competences: 0.45
@@ -27,14 +8,3 @@ matching:
   poids_contrat: 0.15
   # Une compétence listée comme obligatoire et absente pénalise le score.
   penalite_competence_manquante: 0.05
-
-eval:
-  n_cas_attendu: 40
-  essais_agent: 3
-  seed: 42
-  # Répartition imposée par la consigne
-  repartition:
-    documents: 20
-    multi_etapes: 10
-    sans_reponse: 5
-    ambigus: 5

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from enum import Enum
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -11,7 +10,7 @@ class Offre(BaseModel):
     """Offre normalisée, indépendante de la source."""
 
     id: str
-    source: Literal["jooble", "adzuna", "labonnealternance"]
+    source: Literal["jooble", "labonnealternance"]
     source_id: str
     titre: str
     entreprise: str = ""
@@ -38,17 +37,6 @@ class Offre(BaseModel):
             return re.sub(r"\s+", " ", value).strip()
 
         return "|".join((norm(self.titre), norm(self.entreprise), norm(self.ville)))
-
-
-class Passage(BaseModel):
-    """Passage numéroté du corpus (unité de citation du RAG)."""
-
-    id: str
-    offre_id: str
-    section: str
-    numero: int
-    texte: str
-    tokens_estimes: int = 0
 
 
 class PassageDoc(BaseModel):
@@ -86,17 +74,6 @@ class Citation(BaseModel):
     usage: str = ""
 
 
-class Lettre(BaseModel):
-    offre_id: str
-    niveau: int
-    contenu: str
-    citations: list[Citation] = Field(default_factory=list)
-    modele: str = ""
-    genere_le: str = Field(
-        default_factory=lambda: datetime.now(UTC).isoformat(timespec="seconds")
-    )
-
-
 class ReponseRAG(BaseModel):
     demande: str
     niveau: int
@@ -130,34 +107,3 @@ class MatchResult(BaseModel):
     competences_matchees: list[str] = Field(default_factory=list)
     competences_manquantes: list[str] = Field(default_factory=list)
     explication: str = ""
-
-
-class StatutCandidature(str, Enum):
-    REPERE = "Repéré"
-    A_POSTULER = "À postuler"
-    POSTULE = "Postulé"
-    RELANCE = "Relance"
-    ENTRETIEN = "Entretien"
-    REFUS = "Refus"
-    OFFRE = "Offre"
-
-
-class Candidature(BaseModel):
-    id: str
-    date: str
-    entreprise: str
-    poste: str
-    ville: str = ""
-    source: str = ""
-    url: str = ""
-    score: float = 0.0
-    competences_matchees: list[str] = Field(default_factory=list)
-    competences_manquantes: list[str] = Field(default_factory=list)
-    lettre_path: str = ""
-    cv_path: str = ""
-    statut: StatutCandidature = StatutCandidature.REPERE
-    date_relance: str = ""
-    prochaine_action: str = ""
-    notes: str = ""
-    cout_usd: float = 0.0
-    latence_s: float = 0.0

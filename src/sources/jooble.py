@@ -62,8 +62,3 @@ class JoobleSource(SourceAdapter):
             raw=job,
         )
 
-    def health(self) -> bool:
-        try:
-            return bool(self.search("data", "Paris", page=1))
-        except Exception:  # noqa: BLE001 - une source injoignable n'est pas fatale
-            return False

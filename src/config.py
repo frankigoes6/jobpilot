@@ -18,7 +18,6 @@ class Settings(BaseSettings):
 
     opencode_api_key: str = ""
     opencode_base_url: str = "https://opencode.ai/inference/go/openai/v1"
-    opencode_usage_url: str = "https://opencode.ai/inference/go/v1/usage"
     opencode_model: str = "deepseek-v4.1-flash"
     opencode_embed_model: str = "qwen3-embedding-8b"
 
@@ -42,7 +41,6 @@ class Settings(BaseSettings):
     la_bonne_alternance_api_key: str = ""
     jobpilot_live_jobs: str = "1"
 
-    llm_top_k: int = 15
     llm_temperature: float = 0.0
     opencode_reasoning_effort: str = "low"
     max_tokens_answer: int = 1200

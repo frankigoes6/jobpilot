@@ -72,14 +72,3 @@ export function filtrerArtefacts(meta: Meta | null | undefined): string[] {
   if (!meta || !Array.isArray(meta.artefacts)) return [];
   return meta.artefacts.filter((a): a is string => typeof a === "string" && a.length > 0);
 }
-
-/** Formatte la date d'un message / conversation pour la sidebar. */
-export function formatDateFr(horodatage: number): string {
-  try {
-    return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(
-      new Date(horodatage),
-    );
-  } catch {
-    return "";
-  }
-}

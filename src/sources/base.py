@@ -6,20 +6,13 @@ from src.schemas import Offre
 
 
 class SourceAdapter(ABC):
-    """Contrat commun aux sources d'offres (Jooble, Adzuna…).
-
-    Ajouter une source = une sous-classe + une entrée dans `SOURCES`.
-    """
+    """Contrat commun aux sources d'offres."""
 
     name: str
 
     @abstractmethod
     def search(self, keywords: str, location: str = "", page: int = 1) -> list[Offre]:
         """Retourne des offres normalisées."""
-
-    @abstractmethod
-    def health(self) -> bool:
-        """Vérifie que la source répond."""
 
 
 def dedupliquer(offres: list[Offre]) -> list[Offre]:

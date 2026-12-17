@@ -19,34 +19,6 @@ class FakeClient:
         return SimpleNamespace(text=self.reponse)
 
 
-def test_creation_selection_suppression() -> None:
-    etat = E.normaliser_etat(None)
-    conv1 = E.conversation_active(etat)["id"]
-    assert conv1.startswith("c_") and len(conv1) > 6
-
-    etat = E.nouvelle_conversation(etat)
-    conv2 = E.conversation_active(etat)["id"]
-    assert conv2 != conv1
-    assert conv2.startswith("c_") and len(conv2) > 6
-    assert len(etat["conversations"]) == 2
-    assert etat["compteur"] == 2
-
-    etat = E.selectionner_conversation(etat, conv1)
-    assert etat["active_id"] == conv1
-
-    # Supprimer la conversation active bascule sur l'autre existante.
-    etat = E.supprimer_conversation(etat)
-    assert conv1 not in etat["conversations"]
-    assert etat["active_id"] == conv2
-
-    # Supprimer la dernière recrée une conversation vide.
-    etat = E.supprimer_conversation(etat)
-    assert len(etat["conversations"]) == 1
-    active = E.conversation_active(etat)
-    assert active["messages"] == [] and active["titre"] == E.TITRE_DEFAUT
-    assert etat["active_id"] == active["id"]
-
-
 def test_titre_auto_premier_message() -> None:
     etat = E.normaliser_etat(None)
     long_texte = "  Trouve   moi des offres de data scientist à Paris avec du Python et du SQL  "
@@ -72,18 +44,15 @@ def test_persistance_roundtrip_json() -> None:
         [{"role": "user", "content": "Bonjour"}, {"role": "assistant", "content": "Salut"}],
         "résumé",
     )
-    etat = E.nouvelle_conversation(etat)
-    etat = E.ajouter_message(etat, "user", "Deuxième conversation")
 
-    texte = E.serialiser(etat)
+    texte = json.dumps(etat, ensure_ascii=False)
     charge = json.loads(texte)
-    reload = E.deserialiser(texte)
+    reload = E.normaliser_etat(texte)
     assert reload == charge
-    assert reload["compteur"] == 2
     conv1 = reload["conversations"][conv1_id]
     assert conv1["cv"]["nom"] == "cv.txt"
     assert conv1["resume"] == "résumé"
-    assert E.conversation_active(reload)["titre"] == "Deuxième conversation"
+    assert E.conversation_active(reload)["titre"] == "Bonjour"
 
 
 def test_robustesse_json_invalide_et_anciennes_versions() -> None:
@@ -106,9 +75,7 @@ def test_robustesse_json_invalide_et_anciennes_versions() -> None:
             "active_id": "absent",
         }
         assert conv["cv"] is None
-    etat_invalide = E.deserialiser("pas du json")
-    assert etat_invalide["active_id"] in etat_invalide["conversations"]
-    assert etat_invalide["active_id"].startswith("c_")
+    assert E.conversation_active(E.normaliser_etat("pas du json"))["id"].startswith("c_")
 
     # Anciens ids séquentiels (c1, c2) toujours acceptés à la lecture.
     ancien = E.normaliser_etat(
@@ -163,22 +130,20 @@ def test_memoire_echec_fusion_ne_bloque_pas() -> None:
 
 
 def test_isolation_cv_par_conversation() -> None:
-    etat = E.normaliser_etat(None)
-    conv1 = E.conversation_active(etat)["id"]
+    etat = E.normaliser_etat(
+        {
+            "conversations": {
+                "c1": {"id": "c1", "titre": "Un"},
+                "c2": {"id": "c2", "titre": "Deux"},
+            },
+            "active_id": "c1",
+            "compteur": 2,
+        }
+    )
     etat = E.attacher_cv(etat, "mon_cv.txt", "# CV\n\n## CV\n\nData analyst Python SQL")
-    assert E.conversation_active(etat)["cv"]["nom"] == "mon_cv.txt"
+    assert etat["conversations"]["c1"]["cv"]["nom"] == "mon_cv.txt"
+    assert etat["conversations"]["c2"]["cv"] is None
 
-    etat = E.nouvelle_conversation(etat)
-    conv2 = E.conversation_active(etat)["id"]
-    assert conv2 != conv1
-    assert E.conversation_active(etat)["cv"] is None
-
-    etat = E.selectionner_conversation(etat, conv1)
-    assert E.conversation_active(etat)["cv"]["nom"] == "mon_cv.txt"
-
-    etat = E.retirer_cv(etat)
-    assert E.conversation_active(etat)["cv"] is None
-
-    etat = E.attacher_cv(etat, "a.txt", "# CV\n\n## CV\n\nTexte assez long pour un CV")
-    etat = E.selectionner_conversation(etat, conv2)
-    assert E.conversation_active(etat)["cv"] is None
+    etat = E.attacher_cv(etat, "a.txt", "# CV\n\n## CV\n\nTexte assez long pour un CV", "c2")
+    assert etat["conversations"]["c1"]["cv"]["nom"] == "mon_cv.txt"
+    assert etat["conversations"]["c2"]["cv"]["nom"] == "a.txt"

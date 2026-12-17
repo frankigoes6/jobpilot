@@ -476,11 +476,6 @@ class LLMClient:
                 time.sleep(min(delay, 20.0))
         raise RuntimeError(f"Appel OpenCode Go échoué : {last_error}") from last_error
 
-    def usage(self) -> dict[str, Any]:
-        response = self._client.get(self.s.opencode_usage_url)
-        response.raise_for_status()
-        return response.json()
-
     # ------------------------------------------------------------------- log
     def _log(
         self,

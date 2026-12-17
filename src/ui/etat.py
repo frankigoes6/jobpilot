@@ -141,20 +141,6 @@ def normaliser_etat(valeur: Any) -> dict[str, Any]:
     return etat
 
 
-def serialiser(etat: dict[str, Any]) -> str:
-    return json.dumps(normaliser_etat(etat), ensure_ascii=False)
-
-
-def deserialiser(texte: Any) -> dict[str, Any]:
-    if not isinstance(texte, str) or not texte.strip():
-        return _etat_avec_conversation_vide()
-    try:
-        valeur = json.loads(texte)
-    except (json.JSONDecodeError, TypeError):
-        return _etat_avec_conversation_vide()
-    return normaliser_etat(valeur)
-
-
 def conversation_active(etat: dict[str, Any]) -> dict[str, Any]:
     etat = normaliser_etat(etat)
     return etat["conversations"][etat["active_id"]]
@@ -162,37 +148,6 @@ def conversation_active(etat: dict[str, Any]) -> dict[str, Any]:
 
 def _copie(etat: dict[str, Any]) -> dict[str, Any]:
     return copy.deepcopy(normaliser_etat(etat))
-
-
-def nouvelle_conversation(etat: dict[str, Any]) -> dict[str, Any]:
-    etat = _copie(etat)
-    conv_id = _nouvel_id()
-    while conv_id in etat["conversations"]:
-        conv_id = _nouvel_id()
-    etat["compteur"] += 1
-    etat["conversations"][conv_id] = _conversation_vide(conv_id)
-    etat["active_id"] = conv_id
-    return etat
-
-
-def selectionner_conversation(etat: dict[str, Any], conv_id: str | None) -> dict[str, Any]:
-    etat = _copie(etat)
-    if isinstance(conv_id, str) and conv_id in etat["conversations"]:
-        etat["active_id"] = conv_id
-    return etat
-
-
-def supprimer_conversation(
-    etat: dict[str, Any], conv_id: str | None = None
-) -> dict[str, Any]:
-    etat = _copie(etat)
-    cible = conv_id if isinstance(conv_id, str) and conv_id in etat["conversations"] else etat["active_id"]
-    etat["conversations"].pop(cible, None)
-    if not etat["conversations"]:
-        return _etat_avec_conversation_vide(etat)
-    if etat["active_id"] not in etat["conversations"]:
-        etat["active_id"] = next(iter(etat["conversations"]))
-    return etat
 
 
 def titre_depuis_texte(texte: str) -> str:
@@ -246,20 +201,6 @@ def attacher_cv(
     cible = conv_id if isinstance(conv_id, str) and conv_id in etat["conversations"] else etat["active_id"]
     etat["conversations"][cible]["cv"] = {"nom": str(nom), "markdown": str(markdown)}
     return etat
-
-
-def retirer_cv(etat: dict[str, Any], conv_id: str | None = None) -> dict[str, Any]:
-    etat = _copie(etat)
-    cible = conv_id if isinstance(conv_id, str) and conv_id in etat["conversations"] else etat["active_id"]
-    etat["conversations"][cible]["cv"] = None
-    return etat
-
-
-def choix_conversations(etat: dict[str, Any]) -> list[tuple[str, str]]:
-    etat = normaliser_etat(etat)
-    return [
-        (conv["titre"], cid) for cid, conv in etat["conversations"].items()
-    ]
 
 
 def preparer_tour(
