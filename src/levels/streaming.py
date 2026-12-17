@@ -15,8 +15,11 @@ from src.agent.tools import (
     executer,
     outils_pour,
     rediger_lettre,
+    resume_outil_debut,
+    resume_outil_fin,
     verifier_lettre,
 )
+from src.levels.correction import corriger_lettre
 
 OUTILS_SUIVI = {"lire_suivi", "mettre_a_jour_suivi"}
 from src.citations import est_abstention, extraire_citations
@@ -28,65 +31,11 @@ from src.schemas import Citation, ReponseRAG
 
 
 def _resume_debut(nom: str, arguments: dict[str, Any]) -> str:
-    cible = ""
-    if nom == "rechercher_offres":
-        cible = " ".join(
-            str(arguments.get(cle) or "")
-            for cle in ("requete", "ville")
-            if arguments.get(cle)
-        )
-    elif nom == "rechercher_corpus":
-        cible = str(arguments.get("question") or "")
-    elif nom == "scorer_matching":
-        ids = arguments.get("offre_ids")
-        if isinstance(ids, list) and ids:
-            cible = ", ".join(str(identifiant) for identifiant in ids)
-    elif "offre_id" in arguments:
-        cible = str(arguments.get("offre_id") or "")
-        if nom == "mettre_a_jour_suivi" and arguments.get("statut"):
-            cible = f"{cible} → {arguments['statut']}"
-    if not cible:
-        return nom[:300]
-    return f"{nom} : {cible}"[:300]
+    return resume_outil_debut(nom, arguments)
 
 
 def _resume_fin(nom: str, resultat: dict[str, Any]) -> str:
-    if "erreur" in resultat:
-        return str(resultat["erreur"])[:300]
-    if nom == "rechercher_offres":
-        nombre = resultat.get("nombre", 0)
-        offres = resultat.get("offres") or []
-        if resultat.get("live") or resultat.get("sources"):
-            sources = " + ".join(str(s) for s in (resultat.get("sources") or []))
-            libelle = "offre live" if nombre == 1 else "offres live"
-            resume = f"{nombre} {libelle} ({sources})" if sources else f"{nombre} {libelle}"
-        else:
-            resume = f"{nombre} résultat(s)"
-        if offres:
-            ids = ", ".join(str(offre.get("offre_id", "")) for offre in offres[:5])
-            resume += f" : {ids}"
-        return resume[:300]
-    if nom == "rechercher_corpus":
-        return f"{len(resultat.get('passages') or [])} passage(s)"[:300]
-    if nom == "consulter_offre":
-        parties = [str(resultat.get("offre_id", "")), str(resultat.get("titre", ""))]
-        return (" : ".join(partie for partie in parties if partie) or "ok")[:300]
-    if nom == "scorer_matching":
-        return f"{len(resultat.get('classement') or [])} offre(s) classée(s)"[:300]
-    if nom == "lire_suivi":
-        return f"{resultat.get('nombre', 0)} candidature(s)"[:300]
-    if nom == "mettre_a_jour_suivi":
-        return (
-            f"{resultat.get('action', 'mise à jour')} : "
-            f"{resultat.get('offre_id', '')} ({resultat.get('statut', '')})"
-        )[:300]
-    if nom == "rediger_lettre":
-        return f"lettre {resultat.get('offre_id', '')} rédigée"[:300]
-    if nom == "verifier_lettre":
-        return f"verdict : {resultat.get('verdict', 'indetermine')}"[:300]
-    if nom == "adapter_cv":
-        return f"CV adapté {resultat.get('offre_id', '')}"[:300]
-    return json.dumps(resultat, ensure_ascii=False)[:300]
+    return resume_outil_fin(nom, resultat)
 
 
 def _diffuser(
@@ -449,82 +398,14 @@ def _n3_en_flux(
     corrections = 0
 
     for offre in lettres:
-        yield {"type": "statut", "texte": f"Vérification de la lettre {offre}…"}
-        arguments = {"offre_id": offre}
-        yield {
-            "type": "outil",
-            "nom": "verifier_lettre",
-            "arguments": arguments,
-            "statut": "debut",
-            "resume": _resume_debut("verifier_lettre", arguments),
-        }
-        verification = verifier_lettre(ctx, offre)
-        if not isinstance(verification, dict):
-            verification = {"erreur": "réponse invalide de verifier_lettre"}
-        yield {
-            "type": "outil",
-            "nom": "verifier_lettre",
-            "arguments": arguments,
-            "statut": "erreur" if "erreur" in verification else "ok",
-            "resume": _resume_fin("verifier_lettre", verification),
-        }
-        if verification.get("verdict") != "corriger":
-            continue
-
-        problemes = "; ".join(str(p) for p in verification.get("problemes", []))
-        yield {"type": "statut", "texte": f"Correction de la lettre {offre}…"}
-        yield {
-            "type": "outil",
-            "nom": "rediger_lettre",
-            "arguments": arguments,
-            "statut": "debut",
-            "resume": _resume_debut("rediger_lettre", arguments),
-        }
-        resultat_red = rediger_lettre(
-            ctx,
-            offre,
-            consignes=(
-                "Corrige la lettre précédente en supprimant les affirmations "
-                f"non sourcées et les citations incorrectes. Problèmes : {problemes}"
-            ),
+        resultat = yield from corriger_lettre(
+            ctx, offre, verifier=verifier_lettre, rediger=rediger_lettre
         )
-        if not isinstance(resultat_red, dict):
-            resultat_red = {}
-        yield {
-            "type": "outil",
-            "nom": "rediger_lettre",
-            "arguments": arguments,
-            "statut": "erreur" if "erreur" in resultat_red else "ok",
-            "resume": _resume_fin("rediger_lettre", resultat_red),
-        }
-
-        yield {"type": "statut", "texte": "Nouvelle vérification…"}
-        yield {
-            "type": "outil",
-            "nom": "verifier_lettre",
-            "arguments": arguments,
-            "statut": "debut",
-            "resume": _resume_debut("verifier_lettre", arguments),
-        }
-        apres = verifier_lettre(ctx, offre)
-        if not isinstance(apres, dict):
-            apres = {"erreur": "réponse invalide de verifier_lettre"}
-        yield {
-            "type": "outil",
-            "nom": "verifier_lettre",
-            "arguments": arguments,
-            "statut": "erreur" if "erreur" in apres else "ok",
-            "resume": _resume_fin("verifier_lettre", apres),
-        }
-
+        if not isinstance(resultat, dict) or not resultat.get("corrigee"):
+            continue
         corrections += 1
         base.artefacts = sorted(set(base.artefacts + ["rapport_verification"]))
-        ajout = (
-            f"\n\nVérification après correction ({offre}) : "
-            f"{apres.get('verdict', 'indetermine')}."
-        )
-        base.reponse += ajout
-        yield {"type": "token", "texte": ajout}
+        base.reponse += str(resultat.get("message", ""))
 
     base.corrections_appliquees = corrections
     yield {"type": "fin", "reponse": base}

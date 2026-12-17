@@ -3,8 +3,18 @@ from __future__ import annotations
 from typing import Any
 
 from src.agent.tools import ContexteAgent, rediger_lettre, verifier_lettre
+from src.levels.correction import corriger_lettre
 from src.levels.n2 import Niveau2
 from src.schemas import ReponseRAG
+
+
+def _consommer(generateur: Any) -> dict[str, Any]:
+    while True:
+        try:
+            next(generateur)
+        except StopIteration as arret:
+            resultat = arret.value
+            return resultat if isinstance(resultat, dict) else {}
 
 
 class Niveau3:
@@ -32,26 +42,16 @@ class Niveau3:
         corrections = 0
 
         for offre in lettres:
-            verification = verifier_lettre(self.ctx, offre)
-            if verification.get("verdict") != "corriger":
-                continue
-
-            problemes = "; ".join(str(p) for p in verification.get("problemes", []))
-            rediger_lettre(
-                self.ctx,
-                offre,
-                consignes=(
-                    "Corrige la lettre précédente en supprimant les affirmations "
-                    f"non sourcées et les citations incorrectes. Problèmes : {problemes}"
-                ),
+            resultat = _consommer(
+                corriger_lettre(
+                    self.ctx, offre, verifier=verifier_lettre, rediger=rediger_lettre
+                )
             )
-            apres = verifier_lettre(self.ctx, offre)
+            if not resultat.get("corrigee"):
+                continue
             corrections += 1
             base.artefacts = sorted(set(base.artefacts + ["rapport_verification"]))
-            base.reponse += (
-                f"\n\nVérification après correction ({offre}) : "
-                f"{apres.get('verdict', 'indetermine')}."
-            )
+            base.reponse += str(resultat.get("message", ""))
 
         base.corrections_appliquees = corrections
         return base

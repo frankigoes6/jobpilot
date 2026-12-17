@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from src.api import auth, persistance
 from src.api.ressources import charger_ressources
 from src.config import ROOT
+from src.documents.modeles import normaliser_template_cv, normaliser_template_lettre
 from src.ui import etat as etat_mod
 from src.ui.chat import executer_tour, infos_reponse
 from src.ui.cv_upload import extraire_cv
@@ -31,6 +32,8 @@ class ChatRequest(BaseModel):
     etat: dict[str, Any] | None = None
     question: str
     niveau: int = 2
+    template_cv: Any = None
+    template_lettre: Any = None
 
 
 class LoginRequest(BaseModel):
@@ -89,6 +92,8 @@ def _flux_chat(requete: ChatRequest) -> Iterator[str]:
             erreur_chargement=erreur_chargement,
             racine_sortie=RACINE_SORTIE,
             avec_footer=False,
+            template_cv=normaliser_template_cv(requete.template_cv),
+            template_lettre=normaliser_template_lettre(requete.template_lettre),
         ):
             if not maj.get("termine"):
                 evenement = maj.get("evenement")

@@ -634,7 +634,7 @@ def test_n2_sans_suivi_exclut_outils_et_prompt_et_refuse_appel(tmp_path: Path) -
     )
 
     noms = _noms_outils(client.appels[0]["kwargs"])
-    assert len(noms) == 7
+    assert len(noms) == 10
     assert "lire_suivi" not in noms
     assert "mettre_a_jour_suivi" not in noms
     assert set(noms) == {
@@ -645,6 +645,9 @@ def test_n2_sans_suivi_exclut_outils_et_prompt_et_refuse_appel(tmp_path: Path) -
         "rediger_lettre",
         "verifier_lettre",
         "adapter_cv",
+        "lire_lettre",
+        "modifier_lettre",
+        "modifier_cv",
     }
     systeme = client.appels[0]["messages"][0]["content"]
     assert systeme == SYSTEME_AGENT_SANS_SUIVI
@@ -681,7 +684,7 @@ def test_n2_par_defaut_garde_les_neuf_outils(tmp_path: Path) -> None:
     evenements = list(repondre_en_flux(2, client, "Bonjour", ctx=ctx))
     noms = _noms_outils(client.appels[0]["kwargs"])
     assert noms == [outil["function"]["name"] for outil in OUTILS]
-    assert len(noms) == 9
+    assert len(noms) == 12
     assert "lire_suivi" in noms
     assert "mettre_a_jour_suivi" in noms
     assert client.appels[0]["messages"][0]["content"] == streaming.SYSTEME_AGENT

@@ -2,18 +2,39 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import re
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from docx import Document
 from openpyxl import Workbook, load_workbook
 
 from src.citations import extraire_citations
 from src.config import ROOT, settings
 from src.cv import normaliser_cv_markdown, passages_cv
+from src.documents import (
+    TEMPLATE_CV_DEFAUT,
+    TEMPLATE_LETTRE_DEFAUT,
+    analyser_cv_markdown,
+    analyser_lettre,
+    appliquer_operations_cv,
+    appliquer_operations_lettre,
+    compter_mots_lettre,
+    ecrire_document_cv,
+    ecrire_document_lettre,
+    lettre_vers_markdown,
+    lire_document_cv,
+    lire_document_lettre,
+    normaliser_template_cv,
+    normaliser_template_lettre,
+    rendre_cv_docx,
+    rendre_lettre_docx,
+    reordonner_competences,
+)
 from src.matching import (
     PoidsMatching,
     charger_poids,
@@ -70,12 +91,16 @@ class ContexteAgent:
     recherche_live: Any | None = None
     repli_snapshot: bool = True
     base_codes_live: int = 0
+    template_cv: str = TEMPLATE_CV_DEFAUT
+    template_lettre: str = TEMPLATE_LETTRE_DEFAUT
     _codes: list[str] = field(default_factory=list, repr=False)
     _bm25: BM25 | None = field(default=None, repr=False)
     _cache_outils: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
     _ajouts_live: int = field(default=0, repr=False)
 
     def __post_init__(self) -> None:
+        self.template_cv = normaliser_template_cv(self.template_cv)
+        self.template_lettre = normaliser_template_lettre(self.template_lettre)
         if self.cv_markdown is not None:
             self.cv_markdown = normaliser_cv_markdown(self.cv_markdown)
             self.passages = [
@@ -622,13 +647,20 @@ CONSIGNES :
             )
         }
 
+    template = normaliser_template_lettre(
+        getattr(ctx, "template_lettre", TEMPLATE_LETTRE_DEFAUT)
+    )
+    doc = analyser_lettre(
+        resultat.text, code, titre_offre=offre.titre, template=template
+    )
     dossier = ctx.sortie_dir / "lettres"
     dossier.mkdir(parents=True, exist_ok=True)
     chemin = dossier / f"{code}_lettre.md"
-    chemin.write_text(
-        f"# Lettre - {code} - {offre.titre}\n\n{resultat.text}\n",
-        encoding="utf-8",
-    )
+    json_path = dossier / f"{code}_lettre.json"
+    docx_path = dossier / f"{code}_lettre.docx"
+    chemin.write_text(lettre_vers_markdown(doc), encoding="utf-8")
+    ecrire_document_lettre(doc, json_path)
+    rendre_lettre_docx(doc, template, docx_path)
 
     connus = {p.id for p in _passages_offre(ctx, code)} | {
         p.id for p in ctx.passages if p.doc_type == "cv"
@@ -641,6 +673,8 @@ CONSIGNES :
     sortie = {
         "offre_id": code,
         "chemin": str(chemin),
+        "json": str(json_path),
+        "docx": str(docx_path),
         "citations": citations,
         "citations_inconnues": [
             identifiant
@@ -649,10 +683,88 @@ CONSIGNES :
         ],
         "lettre": resultat.text,
         "tronquee": resultat.finish_reason == "length",
+        "nb_mots": compter_mots_lettre(doc),
         "artefacts": ["lettre"],
     }
     ctx._cache_outils[cle] = sortie
     return sortie
+
+
+_RE_BLOC = re.compile(r"\bB\d+\b")
+_RE_CITATION = re.compile(r"\[[^\]]+§\d+\]")
+_RE_CITATION_NUE = re.compile(r"^[^\[\]\s]+§\d+$")
+
+
+def _charger_document_lettre(ctx: Any, code: str) -> tuple[Any | None, Path | None]:
+    """Charge la lettre structurée (JSON sinon .md analysé), sinon (None, None)."""
+    try:
+        dossier = ctx.sortie_dir / "lettres"
+    except Exception:  # noqa: BLE001 - contexte de test sans sortie_dir
+        return None, None
+    json_path = dossier / f"{code}_lettre.json"
+    if json_path.exists():
+        try:
+            return lire_document_lettre(json_path), json_path
+        except Exception:  # noqa: BLE001 - JSON illisible : repli sur le markdown
+            json_path = None
+    md_path = dossier / f"{code}_lettre.md"
+    if md_path.exists():
+        offre = getattr(ctx, "offres", {}).get(code) if getattr(ctx, "offres", None) else None
+        titre = getattr(offre, "titre", "") if offre is not None else ""
+        template = normaliser_template_lettre(
+            getattr(ctx, "template_lettre", TEMPLATE_LETTRE_DEFAUT)
+        )
+        try:
+            texte = md_path.read_text(encoding="utf-8")
+            return analyser_lettre(texte, code, titre_offre=titre, template=template), None
+        except Exception:  # noqa: BLE001
+            return None, None
+    return None, None
+
+
+def _extraire_localisation(texte: str) -> tuple[str | None, str | None]:
+    bloc = _RE_BLOC.search(texte)
+    citation = _RE_CITATION.search(texte)
+    return (bloc.group(0) if bloc else None, citation.group(0) if citation else None)
+
+
+def _normaliser_probleme(probleme: Any) -> dict[str, str | None]:
+    if isinstance(probleme, dict):
+        message = probleme.get("message")
+        if not isinstance(message, str) or not message.strip():
+            message = str(probleme)
+        bloc_id = probleme.get("bloc_id")
+        bloc_id = str(bloc_id).strip() if bloc_id not in (None, "") else None
+        citation = probleme.get("citation")
+        if isinstance(citation, str):
+            citation = citation.strip() or None
+            if citation and _RE_CITATION_NUE.match(citation):
+                citation = f"[{citation}]"
+        else:
+            citation = None
+        bloc_extrait, citation_extraite = _extraire_localisation(message)
+        if bloc_id is None:
+            bloc_id = bloc_extrait
+        if citation is None:
+            citation = citation_extraite
+        return {"bloc_id": bloc_id, "citation": citation, "message": message}
+    texte = str(probleme)
+    bloc_id, citation = _extraire_localisation(texte)
+    return {"bloc_id": bloc_id, "citation": citation, "message": texte}
+
+
+def _formater_probleme(probleme: dict[str, str | None]) -> str:
+    bloc = probleme.get("bloc_id")
+    citation = probleme.get("citation")
+    message = str(probleme.get("message", ""))
+    prefixe: list[str] = []
+    if bloc and bloc not in message:
+        prefixe.append(bloc)
+    if citation and citation not in message:
+        prefixe.append(citation)
+    if prefixe:
+        return f"{' '.join(prefixe)} : {message}"
+    return message
 
 
 def verifier_lettre(ctx: ContexteAgent, offre_id: str) -> dict[str, Any]:
@@ -662,26 +774,42 @@ def verifier_lettre(ctx: ContexteAgent, offre_id: str) -> dict[str, Any]:
     if code is None:
         return {"erreur": f"offre inconnue : {offre_id}"}
     chemin = ctx.sortie_dir / "lettres" / f"{code}_lettre.md"
-    if not chemin.exists():
+    doc, _json_path = _charger_document_lettre(ctx, code)
+    if doc is None:
         return {"erreur": f"lettre absente : {chemin}. Appelle rediger_lettre d'abord."}
 
-    lettre = chemin.read_text(encoding="utf-8")
+    lettre = lettre_vers_markdown(doc)
     cle = f"verif:{code}:{hashlib.sha256(lettre.encode()).hexdigest()[:12]}"
     if cle in ctx._cache_outils:
         return ctx._cache_outils[cle]
 
-    # 1) Contrôle déterministe : les citations existent-elles ?
-    citations = list(dict.fromkeys(extraire_citations(lettre)))
+    # 1) Contrôle déterministe localisé par bloc : les citations existent-elles ?
     passages_par_id = {p.id: p for p in ctx.passages}
-    problemes = [
-        f"citation inconnue : {identifiant}"
-        for identifiant in citations
-        if identifiant not in passages_par_id
-    ]
+    citations = list(
+        dict.fromkeys(
+            identifiant
+            for bloc in doc.blocs
+            for identifiant in extraire_citations(bloc.texte)
+        )
+    )
+    problemes_localises: list[dict[str, str | None]] = []
+    for bloc in doc.blocs:
+        for identifiant in dict.fromkeys(extraire_citations(bloc.texte)):
+            if identifiant not in passages_par_id:
+                problemes_localises.append(
+                    {
+                        "bloc_id": bloc.id,
+                        "citation": f"[{identifiant}]",
+                        "message": f"citation inconnue : {identifiant}",
+                    }
+                )
     extraits = "\n\n".join(
         f"[{identifiant}] {passages_par_id[identifiant].texte[:700]}"
         for identifiant in citations
         if identifiant in passages_par_id
+    )
+    blocs_texte = "\n".join(
+        f"[{bloc.id}] ({bloc.type}) {bloc.texte}" for bloc in doc.blocs
     )
 
     # 2) Contrôle LLM compact : uniquement les passages cités et les compétences du CV.
@@ -692,15 +820,18 @@ COMPÉTENCES DU CV : {", ".join(ctx.profil.competences) or "aucune"}
 PASSAGES CITÉS :
 {extraits or "aucun"}
 
-LETTRE :
-{lettre}
+LETTRE (blocs identifiés) :
+{blocs_texte}
 
 Contrôle deux points :
 1. chaque citation [X§n] soutient-elle la phrase où elle apparaît ?
 2. chaque compétence ou expérience affirmée est-elle dans le CV ou les passages cités ?
-Réponds : {{"verdict": "ok" ou "corriger", "problemes": ["..."]}}"""
+Localise chaque problème par bloc et citation quand c'est possible.
+Réponds : {{"verdict": "ok" ou "corriger", "problemes": [{{"bloc_id": "B2", "citation": "[O001§1]", "message": "..."}}]}}"""
 
     verdict: dict[str, Any] = {"verdict": "ok", "problemes": []}
+    bruts_llm: list[Any] = []
+    verdict_llm: str | None = None
     try:
         resultat = ctx.client.chat(
             [
@@ -713,24 +844,61 @@ Réponds : {{"verdict": "ok" ou "corriger", "problemes": ["..."]}}"""
             tags={"outil": "verifier_lettre", "offre": code},
         )
         if resultat.text.strip():
-            charge = json.loads(resultat.text)
+            charge = _extraire_json_objet(resultat.text)
             if isinstance(charge, dict):
                 verdict = charge
+                if isinstance(charge.get("verdict"), str):
+                    verdict_llm = charge["verdict"]
+                bruts_llm = charge.get("problemes") or []
+                if isinstance(bruts_llm, (str, dict)):
+                    bruts_llm = [bruts_llm]
+                elif not isinstance(bruts_llm, list):
+                    bruts_llm = [str(bruts_llm)]
+            else:
+                bruts_llm = ["critique LLM illisible : objet JSON attendu"]
         else:
-            problemes.append("critique LLM indisponible (réponse vide)")
-    except json.JSONDecodeError as exc:
-        problemes.append(f"critique LLM illisible : {exc}")
+            bruts_llm = ["critique LLM indisponible (réponse vide)"]
     except Exception as exc:  # noqa: BLE001 - le rapport doit être produit malgré tout
-        problemes.append(f"critique LLM en échec : {type(exc).__name__}")
+        bruts_llm = [f"critique LLM en échec : {type(exc).__name__}"]
 
-    problemes = list(
-        dict.fromkeys(problemes + [str(p) for p in (verdict.get("problemes") or [])])
-    )
+    for brut in bruts_llm:
+        normalise = _normaliser_probleme(brut)
+        cle_probleme = (
+            normalise.get("bloc_id"),
+            normalise.get("citation"),
+            normalise.get("message"),
+        )
+        if any(
+            (
+                p.get("bloc_id"),
+                p.get("citation"),
+                p.get("message"),
+            )
+            == cle_probleme
+            for p in problemes_localises
+        ):
+            continue
+        problemes_localises.append(normalise)
+
+    if verdict_llm == "corriger" and not problemes_localises:
+        problemes_localises.append(
+            {
+                "bloc_id": None,
+                "citation": None,
+                "message": "verdict corriger sans problème détaillé",
+            }
+        )
+
+    problemes = list(dict.fromkeys(_formater_probleme(p) for p in problemes_localises))
     verdict["problemes"] = problemes
+    verdict["problemes_localises"] = problemes_localises
     if problemes:
         verdict["verdict"] = "corriger"
+    elif verdict.get("verdict") not in ("ok", "corriger"):
+        verdict["verdict"] = "indetermine"
 
     dossier = ctx.sortie_dir / "lettres"
+    dossier.mkdir(parents=True, exist_ok=True)
     rapport = dossier / f"{code}_verification.md"
     rapport.write_text(
         "# Vérification - "
@@ -741,12 +909,295 @@ Réponds : {{"verdict": "ok" ou "corriger", "problemes": ["..."]}}"""
         "offre_id": code,
         "verdict": verdict.get("verdict", "indetermine"),
         "problemes": problemes,
+        "problemes_localises": problemes_localises,
         "chemin": str(rapport),
         "citations_verifiees": citations,
         "artefacts": ["rapport_verification"],
     }
     ctx._cache_outils[cle] = sortie
     return sortie
+
+
+def lire_lettre(ctx: ContexteAgent, offre_id: str) -> dict[str, Any]:
+    code = ctx.resoudre(offre_id)
+    if code is None:
+        return {"erreur": f"offre inconnue : {offre_id}"}
+    doc, json_path = _charger_document_lettre(ctx, code)
+    if doc is None:
+        return {"erreur": f"Aucune lettre pour {code} : appelle rediger_lettre d'abord."}
+    return {
+        "offre_id": code,
+        "titre_offre": doc.titre_offre,
+        "template": doc.template,
+        "version": doc.version,
+        "nb_mots": compter_mots_lettre(doc),
+        "blocs": [
+            {"id": bloc.id, "type": bloc.type, "texte": bloc.texte}
+            for bloc in doc.blocs
+        ],
+        "json": str(json_path) if json_path is not None else None,
+    }
+
+
+def _preparer_temp(
+    dossier: Path, suffixe: str, ecrire: Callable[[Path], Any]
+) -> Path:
+    dossier.mkdir(parents=True, exist_ok=True)
+    fd, nom = tempfile.mkstemp(dir=dossier, suffix=suffixe)
+    os.close(fd)
+    chemin = Path(nom)
+    try:
+        ecrire(chemin)
+    except Exception:
+        chemin.unlink(missing_ok=True)
+        raise
+    return chemin
+
+
+def _rendre_document_temp(
+    dossier: Path, rendre: Callable[[Path], Any], suffixe: str = ".docx"
+) -> Path:
+    return _preparer_temp(dossier, suffixe, rendre)
+
+
+def _nettoyer_dossiers_vides(dossiers: list[Path]) -> None:
+    for dossier in dossiers:
+        try:
+            if dossier.exists() and not any(dossier.iterdir()):
+                dossier.rmdir()
+        except OSError:
+            pass
+
+
+def _committer_fichiers(fichiers: list[tuple[Path, Path]]) -> str | None:
+    """Remplace des fichiers temporaires, restaure les originaux en cas d'échec."""
+    originaux: dict[Path, bytes | None] = {}
+    try:
+        for _temp, final in fichiers:
+            if final not in originaux:
+                originaux[final] = final.read_bytes() if final.exists() else None
+        for temp, final in fichiers:
+            os.replace(temp, final)
+    except Exception as exc:  # noqa: BLE001
+        for final, original in originaux.items():
+            try:
+                if original is None:
+                    final.unlink(missing_ok=True)
+                else:
+                    final.write_bytes(original)
+            except OSError:
+                continue
+        for temp, _final in fichiers:
+            temp.unlink(missing_ok=True)
+        return f"{type(exc).__name__} : {exc}"
+    return None
+
+
+def _chemin_archive_unique(dossier_versions: Path, nom: str) -> Path:
+    candidat = dossier_versions / nom
+    if not candidat.exists():
+        return candidat
+    base = Path(nom)
+    numero = 2
+    while True:
+        candidat = dossier_versions / f"{base.stem}_{numero}{base.suffix}"
+        if not candidat.exists():
+            return candidat
+        numero += 1
+
+
+def _invalider_cache_lettre(ctx: Any, code: str) -> None:
+    cache = getattr(ctx, "_cache_outils", None)
+    if not isinstance(cache, dict):
+        return
+    for cle in [cle for cle in cache if cle.startswith(f"lettre:{code}:")]:
+        cache.pop(cle, None)
+
+
+def modifier_lettre(
+    ctx: ContexteAgent,
+    offre_id: str,
+    operations: list[dict[str, Any]],
+) -> dict[str, Any]:
+    code = ctx.resoudre(offre_id)
+    if code is None:
+        return {"erreur": f"offre inconnue : {offre_id}"}
+    doc, _json_path = _charger_document_lettre(ctx, code)
+    if doc is None:
+        return {
+            "erreur": f"Aucune lettre pour {code} : appelle rediger_lettre d'abord."
+        }
+    try:
+        nouveau, journal = appliquer_operations_lettre(doc, operations)
+    except ValueError as exc:
+        return {"erreur": str(exc), "rollback": True}
+    except Exception as exc:  # noqa: BLE001
+        return {"erreur": f"{type(exc).__name__} : {exc}", "rollback": True}
+
+    ancienne_version = int(doc.version or 1)
+    nouveau.version = ancienne_version + 1
+    template = normaliser_template_lettre(
+        nouveau.template or getattr(ctx, "template_lettre", TEMPLATE_LETTRE_DEFAUT)
+    )
+    nouveau.template = template
+    dossier = ctx.sortie_dir / "lettres"
+    dossier.mkdir(parents=True, exist_ok=True)
+    json_final = dossier / f"{code}_lettre.json"
+    md_final = dossier / f"{code}_lettre.md"
+    docx_final = dossier / f"{code}_lettre.docx"
+
+    versions = dossier / "versions"
+    versions_existait = versions.exists()
+    temps: list[Path] = []
+    try:
+        temp_docx = _preparer_temp(
+            dossier,
+            ".docx",
+            lambda chemin: rendre_lettre_docx(nouveau, template, chemin),
+        )
+        temps.append(temp_docx)
+        contenu_md = lettre_vers_markdown(nouveau)
+        temp_md = _preparer_temp(
+            dossier, ".md", lambda chemin: chemin.write_text(contenu_md, encoding="utf-8")
+        )
+        temps.append(temp_md)
+        temp_json = _preparer_temp(
+            dossier, ".json", lambda chemin: ecrire_document_lettre(nouveau, chemin)
+        )
+        temps.append(temp_json)
+        versions.mkdir(parents=True, exist_ok=True)
+        archive = _chemin_archive_unique(
+            versions, f"{code}_lettre_v{ancienne_version}.json"
+        )
+        temp_archive = _preparer_temp(
+            versions, ".json", lambda chemin: ecrire_document_lettre(doc, chemin)
+        )
+        temps.append(temp_archive)
+    except Exception as exc:  # noqa: BLE001 - aucun fichier existant n'a été touché
+        for temp in temps:
+            temp.unlink(missing_ok=True)
+        if not versions_existait:
+            _nettoyer_dossiers_vides([versions])
+        return {"erreur": f"{type(exc).__name__} : {exc}", "rollback": True}
+
+    erreur = _committer_fichiers(
+        [
+            (temp_archive, archive),
+            (temp_json, json_final),
+            (temp_md, md_final),
+            (temp_docx, docx_final),
+        ]
+    )
+    if erreur is not None:
+        for temp in temps:
+            temp.unlink(missing_ok=True)
+        if not versions_existait:
+            _nettoyer_dossiers_vides([versions])
+        return {"erreur": erreur, "rollback": True}
+
+    _invalider_cache_lettre(ctx, code)
+    return {
+        "offre_id": code,
+        "version": nouveau.version,
+        "nb_mots": compter_mots_lettre(nouveau),
+        "journal": journal,
+        "chemin": str(md_final),
+        "json": str(json_final),
+        "docx": str(docx_final),
+        "lettre": lettre_vers_markdown(nouveau),
+        "artefacts": ["lettre"],
+    }
+
+
+def _extraire_json_objet(texte: str) -> dict[str, Any] | None:
+    texte = (texte or "").strip()
+    candidats = [texte]
+    for correspondance in re.finditer(r"```(?:json)?\s*(.*?)```", texte, re.DOTALL):
+        candidats.append(correspondance.group(1).strip())
+    debut = texte.find("{")
+    fin = texte.rfind("}")
+    if debut != -1 and fin > debut:
+        candidats.append(texte[debut : fin + 1])
+    for candidat in candidats:
+        try:
+            charge = json.loads(candidat)
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if isinstance(charge, dict):
+            return charge
+    return None
+
+
+def proposer_patchs_lettre(
+    ctx: Any,
+    offre_id: str,
+    problemes_localises: list[Any] | None = None,
+    blocs: list[Any] | None = None,
+) -> dict[str, Any]:
+    """Propose des opérations modifier_lettre minimales via le LLM (helper interne)."""
+    client = getattr(ctx, "client", None)
+    if client is None or not callable(getattr(client, "chat", None)):
+        return {"operations": [], "erreur": "client LLM indisponible"}
+    try:
+        code = ctx.resoudre(offre_id)
+    except Exception as exc:  # noqa: BLE001
+        return {"operations": [], "erreur": f"{type(exc).__name__} : {exc}"}
+    if code is None:
+        return {"operations": [], "erreur": f"offre inconnue : {offre_id}"}
+    doc, _json_path = _charger_document_lettre(ctx, code)
+    if doc is None:
+        return {"operations": [], "erreur": f"Aucune lettre pour {code}"}
+
+    blocs_effectifs = blocs
+    if blocs_effectifs is None:
+        blocs_effectifs = [
+            {"id": bloc.id, "type": bloc.type, "texte": bloc.texte}
+            for bloc in doc.blocs
+        ]
+    problemes = problemes_localises or []
+    blocs_json = json.dumps(blocs_effectifs, ensure_ascii=False, indent=1)
+    problemes_json = json.dumps(problemes, ensure_ascii=False, indent=1)
+    prompt = f"""Propose des corrections ciblées pour la lettre de l'offre {code}.
+Réponds STRICTEMENT en JSON : {{"operations": [...]}}, sans texte autour.
+
+PROBLÈMES LOCALISÉS :
+{problemes_json}
+
+BLOCS ACTUELS DE LA LETTRE :
+{blocs_json}
+
+Opérations autorisées (une liste minimale, sans rien réécrire inutilement) :
+- {{"op": "remplacer_texte", "bloc_id": "B2", "ancien": "...", "nouveau": "..."}}
+- {{"op": "reecrire_bloc", "bloc_id": "B2", "texte": "..."}}
+- {{"op": "inserer_bloc", "type": "corps", "texte": "...", "apres_bloc_id": "B2"}}
+- {{"op": "supprimer_bloc", "bloc_id": "B2"}}
+- {{"op": "deplacer_bloc", "bloc_id": "B2", "position": 0}}
+
+Contraintes : n'invente aucun fait, aucune compétence ni aucune citation ; conserve les citations
+valides et supprime ou corrige celles signalées. Retourne exactement {{"operations": [...]}}."""
+    try:
+        resultat = client.chat(
+            [
+                {"role": "system", "content": "Tu proposes des patchs JSON minimaux pour une lettre."},
+                {"role": "user", "content": prompt},
+            ],
+            max_tokens=min(settings.max_tokens_critic, 2000),
+            reasoning_effort="low",
+            response_format={"type": "json_object"},
+            tags={"outil": "proposer_patchs_lettre", "offre": code},
+        )
+    except Exception as exc:  # noqa: BLE001
+        return {"operations": [], "erreur": f"{type(exc).__name__} : {exc}"}
+    texte = getattr(resultat, "text", "") or ""
+    charge = _extraire_json_objet(texte)
+    operations = charge.get("operations") if isinstance(charge, dict) else None
+    if not isinstance(operations, list) or not operations:
+        return {"operations": []}
+    try:
+        appliquer_operations_lettre(doc, operations)
+    except ValueError:
+        return {"operations": []}
+    return {"operations": operations}
 
 
 def _sections_texte(texte: str) -> dict[str, list[str]]:
@@ -777,38 +1228,27 @@ def adapter_cv(ctx: ContexteAgent, offre_id: str) -> dict[str, Any]:
     else:
         texte_cv = (ROOT / "data" / "cv" / "cv.md").read_text(encoding="utf-8")
         source_cv = ctx.cv_source or "`data/cv/cv.md`"
-    sections = _sections_texte(texte_cv)
     competences_offre = extraire_competences(f"{offre.titre} {offre.description}")
     competences_cv = set(ctx.profil.competences)
     presentes = sorted(competences_offre & competences_cv)
     absentes = sorted(competences_offre - competences_cv)
 
-    # Réordonnancement : les compétences utiles à l'offre passent en premier.
-    if "Compétences" in sections:
-        sections["Compétences"] = sorted(
-            sections["Compétences"],
-            key=lambda ligne: not any(
-                _mot_present(mot, ligne) for mot in competences_offre
-            ),
-        )
-
-    document = Document()
-    document.add_heading(f"{ctx.profil.nom or 'Candidat'} - CV adapté", level=0)
-    contact = sections.get("Contacts", [])
-    if contact:
-        document.add_paragraph(" - ".join(contact[:2]))
-
-    for nom, lignes in sections.items():
-        if nom in ("Contacts", "presentation"):
-            continue
-        document.add_heading(nom, level=1)
-        for ligne in lignes:
-            document.add_paragraph(ligne, style="List Bullet" if nom == "Compétences" else None)
+    # CV structuré : réordonnancement des compétences utiles à l'offre en tête.
+    doc_cv = analyser_cv_markdown(texte_cv)
+    doc_cv = reordonner_competences(doc_cv, sorted(competences_offre))
+    nom_candidat = ctx.profil.nom or "Candidat"
+    doc_cv.nom = nom_candidat
+    doc_cv.titre = f"{nom_candidat} - CV adapté"
 
     dossier = ctx.sortie_dir / "cv"
     dossier.mkdir(parents=True, exist_ok=True)
+    json_path = dossier / f"{code}_cv.json"
+    ecrire_document_cv(doc_cv, json_path)
     docx_path = dossier / f"{code}_cv_adapte.docx"
-    document.save(docx_path)
+    template_cv = normaliser_template_cv(
+        getattr(ctx, "template_cv", TEMPLATE_CV_DEFAUT)
+    )
+    rendre_cv_docx(doc_cv, template_cv, docx_path)
 
     rapport = dossier / f"{code}_ats_report.md"
     rapport.write_text(
@@ -836,6 +1276,7 @@ def adapter_cv(ctx: ContexteAgent, offre_id: str) -> dict[str, Any]:
     sortie = {
         "offre_id": code,
         "docx": str(docx_path),
+        "json": str(json_path),
         "rapport_ats": str(rapport),
         "competences_presentes": presentes,
         "competences_absentes": absentes,
@@ -845,8 +1286,195 @@ def adapter_cv(ctx: ContexteAgent, offre_id: str) -> dict[str, Any]:
     return sortie
 
 
+def _prochaine_version_cv(ctx: ContexteAgent, code: str) -> int:
+    dossier_versions = ctx.sortie_dir / "cv" / "versions"
+    numeros: list[int] = []
+    if dossier_versions.exists():
+        motif = re.compile(rf"{re.escape(code)}_cv_v(\d+)\.json")
+        for chemin in dossier_versions.iterdir():
+            correspondance = motif.fullmatch(chemin.name)
+            if correspondance:
+                numeros.append(int(correspondance.group(1)))
+    return max(numeros, default=0) + 1
+
+
+def modifier_cv(
+    ctx: ContexteAgent,
+    offre_id: str,
+    operations: list[dict[str, Any]],
+) -> dict[str, Any]:
+    code = ctx.resoudre(offre_id)
+    if code is None:
+        return {"erreur": f"offre inconnue : {offre_id}"}
+    dossier = ctx.sortie_dir / "cv"
+    json_path = dossier / f"{code}_cv.json"
+    if not json_path.exists():
+        return {"erreur": "CV structuré absent : appelle adapter_cv d'abord."}
+    try:
+        doc = lire_document_cv(json_path)
+    except Exception as exc:  # noqa: BLE001
+        return {"erreur": f"CV structuré illisible : {exc}", "rollback": True}
+    try:
+        nouveau, journal = appliquer_operations_cv(doc, operations)
+    except ValueError as exc:
+        return {"erreur": str(exc), "rollback": True}
+    except Exception as exc:  # noqa: BLE001
+        return {"erreur": f"{type(exc).__name__} : {exc}", "rollback": True}
+
+    template_cv = normaliser_template_cv(
+        getattr(ctx, "template_cv", TEMPLATE_CV_DEFAUT)
+    )
+    docx_path = dossier / f"{code}_cv_adapte.docx"
+    versions = dossier / "versions"
+    versions_existait = versions.exists()
+    temps: list[Path] = []
+    try:
+        temp_docx = _preparer_temp(
+            dossier,
+            ".docx",
+            lambda chemin: rendre_cv_docx(nouveau, template_cv, chemin),
+        )
+        temps.append(temp_docx)
+        temp_json = _preparer_temp(
+            dossier, ".json", lambda chemin: ecrire_document_cv(nouveau, chemin)
+        )
+        temps.append(temp_json)
+        versions.mkdir(parents=True, exist_ok=True)
+        ancienne_version = _prochaine_version_cv(ctx, code)
+        archive = _chemin_archive_unique(
+            versions, f"{code}_cv_v{ancienne_version}.json"
+        )
+        temp_archive = _preparer_temp(
+            versions, ".json", lambda chemin: ecrire_document_cv(doc, chemin)
+        )
+        temps.append(temp_archive)
+    except Exception as exc:  # noqa: BLE001 - aucun fichier existant n'a été touché
+        for temp in temps:
+            temp.unlink(missing_ok=True)
+        if not versions_existait:
+            _nettoyer_dossiers_vides([versions])
+        return {"erreur": f"{type(exc).__name__} : {exc}", "rollback": True}
+
+    nouvelle_version = ancienne_version + 1
+    erreur = _committer_fichiers(
+        [(temp_archive, archive), (temp_json, json_path), (temp_docx, docx_path)]
+    )
+    if erreur is not None:
+        for temp in temps:
+            temp.unlink(missing_ok=True)
+        if not versions_existait:
+            _nettoyer_dossiers_vides([versions])
+        return {"erreur": erreur, "rollback": True}
+
+    ctx._cache_outils.pop(f"cv:{code}", None)
+    return {
+        "offre_id": code,
+        "json": str(json_path),
+        "docx": str(docx_path),
+        "version": nouvelle_version,
+        "journal": journal,
+        "artefacts": ["cv_adapte"],
+    }
+
+
 def _mot_present(mot: str, texte: str) -> bool:
     return normaliser(mot) in normaliser(texte)
+
+
+# ---------------------------------------------------------------------------
+# Résumés lisibles des outils (UI / streaming)
+# ---------------------------------------------------------------------------
+
+
+def resume_outil_debut(nom: str, arguments: dict[str, Any]) -> str:
+    cible = ""
+    if nom == "rechercher_offres":
+        cible = " ".join(
+            str(arguments.get(cle) or "")
+            for cle in ("requete", "ville")
+            if arguments.get(cle)
+        )
+    elif nom == "rechercher_corpus":
+        cible = str(arguments.get("question") or "")
+    elif nom == "scorer_matching":
+        ids = arguments.get("offre_ids")
+        if isinstance(ids, list) and ids:
+            cible = ", ".join(str(identifiant) for identifiant in ids)
+    elif nom == "lire_lettre":
+        return f"Lecture de la lettre {arguments.get('offre_id', '')}…"[:300]
+    elif nom == "modifier_lettre":
+        operations = arguments.get("operations")
+        nombre = len(operations) if isinstance(operations, list) else 0
+        return (
+            f"Modification ciblée de la lettre {arguments.get('offre_id', '')} "
+            f"({nombre} opération(s))…"
+        )[:300]
+    elif nom == "modifier_cv":
+        return (
+            f"Modification ciblée du CV pour {arguments.get('offre_id', '')}…"
+        )[:300]
+    elif "offre_id" in arguments:
+        cible = str(arguments.get("offre_id") or "")
+        if nom == "mettre_a_jour_suivi" and arguments.get("statut"):
+            cible = f"{cible} → {arguments['statut']}"
+    if not cible:
+        return nom[:300]
+    return f"{nom} : {cible}"[:300]
+
+
+def resume_outil_fin(nom: str, resultat: dict[str, Any]) -> str:
+    if "erreur" in resultat:
+        return str(resultat["erreur"])[:300]
+    if nom == "rechercher_offres":
+        nombre = resultat.get("nombre", 0)
+        offres = resultat.get("offres") or []
+        if resultat.get("live") or resultat.get("sources"):
+            sources = " + ".join(str(s) for s in (resultat.get("sources") or []))
+            libelle = "offre live" if nombre == 1 else "offres live"
+            resume = f"{nombre} {libelle} ({sources})" if sources else f"{nombre} {libelle}"
+        else:
+            resume = f"{nombre} résultat(s)"
+        if offres:
+            ids = ", ".join(str(offre.get("offre_id", "")) for offre in offres[:5])
+            resume += f" : {ids}"
+        return resume[:300]
+    if nom == "rechercher_corpus":
+        return f"{len(resultat.get('passages') or [])} passage(s)"[:300]
+    if nom == "consulter_offre":
+        parties = [str(resultat.get("offre_id", "")), str(resultat.get("titre", ""))]
+        return (" : ".join(partie for partie in parties if partie) or "ok")[:300]
+    if nom == "scorer_matching":
+        return f"{len(resultat.get('classement') or [])} offre(s) classée(s)"[:300]
+    if nom == "lire_suivi":
+        return f"{resultat.get('nombre', 0)} candidature(s)"[:300]
+    if nom == "mettre_a_jour_suivi":
+        return (
+            f"{resultat.get('action', 'mise à jour')} : "
+            f"{resultat.get('offre_id', '')} ({resultat.get('statut', '')})"
+        )[:300]
+    if nom == "rediger_lettre":
+        return f"lettre {resultat.get('offre_id', '')} rédigée"[:300]
+    if nom == "verifier_lettre":
+        return f"verdict : {resultat.get('verdict', 'indetermine')}"[:300]
+    if nom == "adapter_cv":
+        return f"CV adapté {resultat.get('offre_id', '')}"[:300]
+    if nom == "lire_lettre":
+        return (
+            f"lettre {resultat.get('offre_id', '')} : "
+            f"{resultat.get('nb_mots', 0)} mot(s), "
+            f"{len(resultat.get('blocs') or [])} bloc(s)"
+        )[:300]
+    if nom == "modifier_lettre":
+        return (
+            f"lettre {resultat.get('offre_id', '')} : version {resultat.get('version', '')}, "
+            f"{len(resultat.get('journal') or [])} opération(s)"
+        )[:300]
+    if nom == "modifier_cv":
+        return (
+            f"CV {resultat.get('offre_id', '')} : version {resultat.get('version', '')}, "
+            f"{len(resultat.get('journal') or [])} opération(s)"
+        )[:300]
+    return json.dumps(resultat, ensure_ascii=False)[:300]
 
 
 # ---------------------------------------------------------------------------
@@ -1006,6 +1634,74 @@ OUTILS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "lire_lettre",
+            "description": (
+                "Lit la lettre structurée d'une offre (blocs identifiés, version, nombre de mots)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {"offre_id": {"type": "string"}},
+                "required": ["offre_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "modifier_lettre",
+            "description": (
+                "Applique des opérations ciblées à la lettre structurée d'une offre "
+                "(remplacer_texte, reecrire_bloc, inserer_bloc, supprimer_bloc, deplacer_bloc), "
+                "archive la version précédente et re-rend JSON, Markdown et DOCX."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "offre_id": {"type": "string"},
+                    "operations": {
+                        "type": "array",
+                        "description": (
+                            "Opérations atomiques ; chacune est un objet avec une clé 'op' "
+                            "et ses paramètres (bloc_id, ancien, nouveau, texte, type, "
+                            "apres_bloc_id, position)."
+                        ),
+                        "items": {"type": "object"},
+                    },
+                },
+                "required": ["offre_id", "operations"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "modifier_cv",
+            "description": (
+                "Applique des opérations ciblées au CV structuré d'une offre "
+                "(activer_module, desactiver_module, reordonner_modules, modifier_element, "
+                "modifier_titre), archive la version précédente et re-rend le DOCX."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "offre_id": {"type": "string"},
+                    "operations": {
+                        "type": "array",
+                        "description": (
+                            "Opérations atomiques ; chacune est un objet avec une clé 'op' "
+                            "et ses paramètres (module_id, element_id, champs, titre, "
+                            "module_ids)."
+                        ),
+                        "items": {"type": "object"},
+                    },
+                },
+                "required": ["offre_id", "operations"],
+            },
+        },
+    },
 ]
 
 DESCRIPTION_RECHERCHER_OFFRES_LIVE = (
@@ -1044,6 +1740,9 @@ OUTILS_PAR_NOM: dict[str, Callable[..., dict[str, Any]]] = {
     "rediger_lettre": rediger_lettre,
     "verifier_lettre": verifier_lettre,
     "adapter_cv": adapter_cv,
+    "lire_lettre": lire_lettre,
+    "modifier_lettre": modifier_lettre,
+    "modifier_cv": modifier_cv,
 }
 
 

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from src.config import ROOT
+from src.documents.modeles import normaliser_template_cv, normaliser_template_lettre
 from src.offres_meta import normaliser_offres
 from src.ui import etat as etat_mod
 
@@ -239,6 +240,8 @@ def executer_tour(
     erreur_chargement: str = "",
     racine_sortie: Path | None = None,
     avec_footer: bool = True,
+    template_cv: str | None = None,
+    template_lettre: str | None = None,
 ) -> Iterator[dict[str, Any]]:
     """Orchestre un tour de chat et produit les mises à jour pour l'UI."""
     etat = etat_mod.normaliser_etat(etat)
@@ -344,6 +347,8 @@ def executer_tour(
             cv_source=f"CV importé : {cv['nom']}" if cv else "",
             repli_snapshot=False,
             base_codes_live=_base_codes_live(ressources.passages),
+            template_cv=normaliser_template_cv(template_cv),
+            template_lettre=normaliser_template_lettre(template_lettre),
         )
         if ctx.recherche_live is None:
             from src.sources.live import obtenir_recherche_live
